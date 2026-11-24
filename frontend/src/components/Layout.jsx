@@ -24,7 +24,7 @@ export default function Layout() {
                     <NavLink to="/products" className={linkClass}>Products</NavLink>
                     <NavLink to="/orders" className={linkClass}>Orders</NavLink>
                     {user.role === 'admin' && (
-                        <NavLink to="/staffs" className={linkClass}>Staffs</NavLink>
+                        <NavLink to="/staff" className={linkClass}>Staff</NavLink>
                     )}
                     <NavLink to="/settings" className={linkClass}>Settings</NavLink>
                 </nav>

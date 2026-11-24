@@ -1,0 +1,253 @@
+import { useEffect, useState } from 'react';
+import api from '../api/axios';
+import { formatDateTime, getErrorMessage } from '../utils/format';
+
+const inputClass = 'w-full rounded border p-2';
+
+function StaffModal({ staff, onClose, onSaved }) {
+  const editing = Boolean(staff);
+
+  const [form, setForm] = useState({
+    first_name: staff?.first_name || '',
+    last_name: staff?.last_name || '',
+    email: staff?.email || '',
+    password: '',
+    role: staff?.role || 'staff',
+    is_active: staff ? Boolean(staff.is_active) : true,
+  });
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    setForm((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSaving(true);
+
+    try {
+      if (editing) {
+        await api.put(`/staff/${staff.id}`, {
+          first_name: form.first_name,
+          last_name: form.last_name,
+          role: form.role,
+          is_active: form.is_active,
+        });
+      } else {
+        await api.post('/staff', {
+          first_name: form.first_name,
+          last_name: form.last_name,
+          email: form.email,
+          password: form.password,
+          role: form.role,
+        });
+      }
+      onSaved();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <form
+        onSubmit={handleSubmit}
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-white p-6"
+      >
+        <h2 className="mb-4 text-xl font-bold">{editing ? 'Edit Staff' : 'Add Staff'}</h2>
+
+        {error && (
+          <p className="mb-4 rounded bg-red-100 p-2 text-sm text-red-700">{error}</p>
+        )}
+
+        <div className="mb-3 grid grid-cols-2 gap-3">
+          <input
+            name="first_name"
+            value={form.first_name}
+            onChange={handleChange}
+            placeholder="First name"
+            className={inputClass}
+          />
+          <input
+            name="last_name"
+            value={form.last_name}
+            onChange={handleChange}
+            placeholder="Last name"
+            className={inputClass}
+          />
+        </div>
+
+        <input
+          name="email"
+          type="email"
+          value={form.email}
+          onChange={handleChange}
+          placeholder="Email"
+          disabled={editing}
+          className={`${inputClass} mb-3 disabled:bg-gray-100`}
+        />
+
+        {!editing && (
+          <input
+            name="password"
+            type="password"
+            value={form.password}
+            onChange={handleChange}
+            placeholder="Password (min 8 characters)"
+            className={`${inputClass} mb-3`}
+          />
+        )}
+
+        <label className="mb-1 block text-sm text-gray-600">Role</label>
+        <select
+          name="role"
+          value={form.role}
+          onChange={handleChange}
+          className={`${inputClass} mb-3`}
+        >
+          <option value="staff">Staff</option>
+          <option value="admin">Admin</option>
+        </select>
+
+        {editing && (
+          <label className="mb-3 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="is_active"
+              checked={form.is_active}
+              onChange={handleChange}
+            />
+            Account is active
+          </label>
+        )}
+
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded border px-4 py-2">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+          >
+            {saving ? 'Saving...' : 'Save'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export default function StaffTab() {
+  const [staff, setStaff] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [modal, setModal] = useState(null); // null = closed, 'new' = create, object = edit
+
+  const me = JSON.parse(localStorage.getItem('user') || '{}');
+
+  const loadStaff = async () => {
+    try {
+      const res = await api.get('/staff');
+      setStaff(res.data);
+      setError('');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to load staff'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadStaff();
+  }, []);
+
+  const resetPassword = async (s) => {
+    const password = window.prompt(`New password for ${s.first_name} (min 8 characters):`);
+    if (!password) return;
+
+    try {
+      await api.patch(`/staff/${s.id}/password`, { password });
+      alert('Password updated');
+    } catch (err) {
+      alert(getErrorMessage(err));
+    }
+  };
+
+  if (loading) return <p>Loading staff...</p>;
+  if (error) return <p className="text-red-600">{error}</p>;
+
+  return (
+    <div>
+      <div className="mb-4 flex justify-end">
+        <button
+          onClick={() => setModal('new')}
+          className="rounded bg-blue-600 px-4 py-2 text-white"
+        >
+          Add Staff
+        </button>
+      </div>
+
+      <div className="overflow-x-auto rounded-lg bg-white shadow">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-gray-50 text-gray-600">
+            <tr>
+              <th className="p-3">Name</th>
+              <th className="p-3">Email</th>
+              <th className="p-3">Role</th>
+              <th className="p-3">Status</th>
+              <th className="p-3">Last login</th>
+              <th className="p-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {staff.map((s) => (
+              <tr key={s.id} className="border-t">
+                <td className="p-3 font-medium">
+                  {s.first_name} {s.last_name}
+                  {s.id === me.id && <span className="ml-2 text-xs text-gray-400">(you)</span>}
+                </td>
+                <td className="p-3">{s.email}</td>
+                <td className="p-3 capitalize">{s.role}</td>
+                <td className="p-3">
+                  <span
+                    className={`rounded-full px-2 py-1 text-xs ${
+                      s.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'
+                    }`}
+                  >
+                    {s.is_active ? 'Active' : 'Inactive'}
+                  </span>
+                </td>
+                <td className="p-3">{formatDateTime(s.last_login_at)}</td>
+                <td className="p-3">
+                  <button onClick={() => setModal(s)} className="mr-3 text-blue-600">
+                    Edit
+                  </button>
+                  <button onClick={() => resetPassword(s)} className="text-gray-600">
+                    Reset password
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {modal && (
+        <StaffModal
+          staff={modal === 'new' ? null : modal}
+          onClose={() => setModal(null)}
+          onSaved={() => {
+            setModal(null);
+            loadStaff();
+          }}
+        />
+      )}
+    </div>
+  );
+}

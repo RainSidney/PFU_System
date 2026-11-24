@@ -6,7 +6,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Products from './pages/Products';
 import Orders from './pages/Orders';
-import Staffs from './pages/Staffs';
+import Staff from './pages/Staff';
 import Settings from './pages/Settings';
 
 export default function App() {
@@ -20,14 +20,14 @@ export default function App() {
           <Route path="/products" element={<Products />}/>
           <Route path="/orders" element={<Orders />}/>
           <Route element={<AdminRoute />}>
-            <Route path="/staffs" element={<Staffs />} />
+            <Route path="/staff" element={<Staff />} />
           </Route>
           <Route path="/settings" element={<Settings />}/>
         </Route>
       </Route>
       
-      <Route path="/" element={<Navigate to='/dashbaord' replace />} />
-      <Route path="*" element={<Navigate to='/dashbaord' replace />} />
+      <Route path="/" element={<Navigate to='/login' replace />} />
+      <Route path="*" element={<Navigate to='/login' replace />} />
     </Routes>
   );
 }

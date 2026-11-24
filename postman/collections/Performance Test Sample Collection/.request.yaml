@@ -1,0 +1,9 @@
+$kind: http-request
+name: ""
+url: http://localhost:5000/api/auth/me
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzk0MjM1MDE5LCJleHAiOjE3OTQzMjE0MTl9.4YlO9BHPiNy1n4AO3jl2zrQWZBJjgY58sPEFCNbILtg
+order: 1000
