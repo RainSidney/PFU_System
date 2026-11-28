@@ -1,27 +1,43 @@
 import express from 'express';
 import 'dotenv/config';
 import cors from 'cors';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 import {db} from './config/db.js';
+
 import authRoutes from './routes/auth.routes.js';
 import productRoutes from './routes/products.routes.js';
 import categoriesRoutes from './routes/categories.routes.js'
 import ordersRoutes from './routes/orders.routes.js';
 import staffRoutes from './routes/staff.routes.js';
-import customerRoutes from './routes/customers.routes.js';
+import customersRoutes from './routes/customers.routes.js';
 import dashboardRoutes from './routes/dashboard.routes.js';
 import settingsRoutes from './routes/settings.routes.js';
 
+import storeRoutes from './routes/store.routes.js';
+import customerAuthRoutes from './routes/customerAuth.routes.js';
+import customerRoutes from './routes/customer.routes.js';
+import { startExpiryJob } from './jobs/expireUnpaidOrders.js';
+
 const app = express();
-app.use(cors({ origin: 'http://localhost:5173'}));
+
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
+
+app.use(helmet());
+app.use(cors({ origin: [process.env.ADMIN_ORIGIN, process.env.STORE_ORIGIN], credentials: true }));
+app.use(cookieParser());
 app.use(express.json());
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/categories', categoriesRoutes);
 app.use('/api/orders', ordersRoutes);
 app.use('/api/staff', staffRoutes);
-app.use('/api/customers', customerRoutes);
-app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/customers', customersRoutes);
+app.use('/api/dashboard', dashboardRoutes); 
 app.use('/api/settings', settingsRoutes);
+app.use('/api/store', storeRoutes);
+app.use('/api/customer/auth', customerAuthRoutes);
+app.use('/api/customer', customerRoutes);
 
 app.get('/api/health', (req, res) => {
     res.json({status: 'ok'});
@@ -38,6 +54,7 @@ app.get('/api/db-test', async (req, res) => {
 })
 
 const PORT = process.env.PORT || 5000;
+startExpiryJob();
 app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
 });

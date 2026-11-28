@@ -9,7 +9,7 @@ const TRANSITIONS = {
   cancelled: [],
 };
 
-const HOLDS_STOCK = ['paid', 'packed', 'shipped', 'completed'];
+const HOLDS_STOCK = ['pending', 'paid', 'packed', 'shipped', 'completed'];
 
 export const getOrders = async (req, res) => {
     try {
@@ -135,8 +135,16 @@ export const updateOrderStatus = async (req, res) => {
     }
 
     await conn.query(
-      'UPDATE orders SET status = ?, handled_by = ? WHERE id = ?',
-      [newStatus, req.user.id, orderId]
+      `UPDATE orders
+       SET status = ?, handled_by = ?,
+           payment_status = CASE
+             WHEN (? = 'paid' AND payment_method <> 'cod') OR (? = 'completed' AND payment_method = 'cod')
+             THEN 'paid' ELSE payment_status END,
+           paid_at = CASE
+             WHEN (? = 'paid' AND payment_method <> 'cod') OR (? = 'completed' AND payment_method = 'cod')
+             THEN NOW() ELSE paid_at END
+       WHERE id = ?`,
+      [newStatus, req.user.id, newStatus, newStatus, newStatus, newStatus, orderId]
     );
 
     await conn.commit();

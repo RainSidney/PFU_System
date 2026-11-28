@@ -13,7 +13,7 @@ export const listCustomers = async (req, res) => {
        GROUP BY c.id
        ORDER BY c.created_at DESC`
     );
-    res.json(rows);
+    res.json(rows.map(({ password_hash, ...safe }) => safe));
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Server error' });
