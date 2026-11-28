@@ -106,7 +106,7 @@ export const getProduct = async (req, res) => {
 
     const [rows] = await db.query(
       `SELECT p.id, p.product_name AS name, p.product_description AS description, p.price, p.sale_price,
-              p.image_url, p.is_featured, p.category_id, p.meta_description, c.name AS category_name
+              p.image_url, p.is_featured, p.category_id, p.meta_description, c.category_name AS name
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
        WHERE p.id = ? AND p.is_active = 1`,
@@ -145,12 +145,12 @@ export const getProduct = async (req, res) => {
 
     const [relatedRows] = await db.query(
       `SELECT p.id, p.product_name AS name, p.price, p.sale_price, p.image_url, p.is_featured,
-              c.name AS category_name, COALESCE(SUM(v.stock), 0) AS total_stock
+              c.category_name, COALESCE(SUM(v.stock), 0) AS total_stock
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
        LEFT JOIN product_variants v ON v.product_id = p.id
        WHERE p.is_active = 1 AND p.id <> ? AND p.category_id <=> ?
-       GROUP BY p.id, c.name
+       GROUP BY p.id, c.category_name
        ORDER BY p.created_at DESC
        LIMIT 4`,
       [id, p.category_id]
@@ -174,7 +174,7 @@ export const getProduct = async (req, res) => {
 export const listCategories = async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT c.id, c.category_name FROM categories c
+      `SELECT c.id, c.category_name AS name FROM categories c
        WHERE EXISTS (SELECT 1 FROM products p WHERE p.category_id = c.id AND p.is_active = 1)
        ORDER BY c.category_name`
     );
