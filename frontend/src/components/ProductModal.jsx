@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react";
 import api from '../api/axios';
+import CategoryCombobox from './CategoryCombobox';
+import ProductFilterBar, { defaultProductFilters, filterProducts } from '../components/ProductFilterBar';
+
 
 const emptyForm = {
     name: '',
@@ -34,6 +37,7 @@ export default function ProductModal({product, onClose, onSaved}) {
         color: '',
         stock: 0,
     });
+    const [filters, setFilters] = useState(defaultProductFilters);
 
     useEffect(() => {
         const fetchCategories = async () => {
@@ -215,15 +219,13 @@ export default function ProductModal({product, onClose, onSaved}) {
                     </div>
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
-                        <select name="category_id" value={form.category_id}onChange={handleChange}
-                        className="w-full rounded border p-2 bg-white">
-                            <option value="">No Category</option>
-                            {categories.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                    {c.category_name}
-                                </option>
-                            ))}
-                        </select>
+                        <CategoryCombobox
+                            categories={categories}
+                            value={form.category_id}
+                            onChange={(id) => setForm((prev) => ({ ...prev, category_id: id }))}
+                            onCreated={(c) => setCategories((prev) => [...prev, c])}
+                        />
+
                     </div>
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Product Description</label>

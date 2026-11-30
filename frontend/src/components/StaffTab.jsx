@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import api from '../api/axios';
 import { formatDateTime, getErrorMessage } from '../utils/format';
+import { FilterBar, SearchField, SelectField } from './filters';
 
 const inputClass = 'w-full rounded border p-2';
+const defaults = { search: '', role: 'all', status: 'all', sort: 'newest' };
 
 function StaffModal({ staff, onClose, onSaved }) {
   const editing = Boolean(staff);
@@ -61,25 +63,11 @@ function StaffModal({ staff, onClose, onSaved }) {
       >
         <h2 className="mb-4 text-xl font-bold">{editing ? 'Edit Staff' : 'Add Staff'}</h2>
 
-        {error && (
-          <p className="mb-4 rounded bg-red-100 p-2 text-sm text-red-700">{error}</p>
-        )}
+        {error && <p className="mb-4 rounded bg-red-100 p-2 text-sm text-red-700">{error}</p>}
 
         <div className="mb-3 grid grid-cols-2 gap-3">
-          <input
-            name="first_name"
-            value={form.first_name}
-            onChange={handleChange}
-            placeholder="First name"
-            className={inputClass}
-          />
-          <input
-            name="last_name"
-            value={form.last_name}
-            onChange={handleChange}
-            placeholder="Last name"
-            className={inputClass}
-          />
+          <input name="first_name" value={form.first_name} onChange={handleChange} placeholder="First name" className={inputClass} />
+          <input name="last_name" value={form.last_name} onChange={handleChange} placeholder="Last name" className={inputClass} />
         </div>
 
         <input
@@ -104,24 +92,14 @@ function StaffModal({ staff, onClose, onSaved }) {
         )}
 
         <label className="mb-1 block text-sm text-gray-600">Role</label>
-        <select
-          name="role"
-          value={form.role}
-          onChange={handleChange}
-          className={`${inputClass} mb-3`}
-        >
+        <select name="role" value={form.role} onChange={handleChange} className={`${inputClass} mb-3`}>
           <option value="staff">Staff</option>
           <option value="admin">Admin</option>
         </select>
 
         {editing && (
           <label className="mb-3 flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="is_active"
-              checked={form.is_active}
-              onChange={handleChange}
-            />
+            <input type="checkbox" name="is_active" checked={form.is_active} onChange={handleChange} />
             Account is active
           </label>
         )}
@@ -130,11 +108,7 @@ function StaffModal({ staff, onClose, onSaved }) {
           <button type="button" onClick={onClose} className="rounded border px-4 py-2">
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
-          >
+          <button type="submit" disabled={saving} className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50">
             {saving ? 'Saving...' : 'Save'}
           </button>
         </div>
@@ -148,6 +122,7 @@ export default function StaffTab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [modal, setModal] = useState(null); // null = closed, 'new' = create, object = edit
+  const [filters, setFilters] = useState(defaults);
 
   const me = JSON.parse(localStorage.getItem('user') || '{}');
 
@@ -182,16 +157,66 @@ export default function StaffTab() {
   if (loading) return <p>Loading staff...</p>;
   if (error) return <p className="text-red-600">{error}</p>;
 
+  const term = filters.search.trim().toLowerCase();
+  const sorters = {
+    newest: (a, b) => new Date(b.created_at) - new Date(a.created_at),
+    name: (a, b) => `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`),
+    last_login: (a, b) => new Date(b.last_login_at || 0) - new Date(a.last_login_at || 0),
+  };
+
+  const filtered = staff
+    .filter((s) => {
+      if (term && !`${s.first_name} ${s.last_name} ${s.email}`.toLowerCase().includes(term)) return false;
+      if (filters.role !== 'all' && s.role !== filters.role) return false;
+      if (filters.status === 'active' && !s.is_active) return false;
+      if (filters.status === 'inactive' && s.is_active) return false;
+      return true;
+    })
+    .sort(sorters[filters.sort] || sorters.newest);
+
+  const set = (key) => (value) => setFilters({ ...filters, [key]: value });
+  const active = JSON.stringify(filters) !== JSON.stringify(defaults);
+
   return (
     <div>
-      <div className="mb-4 flex justify-end">
-        <button
-          onClick={() => setModal('new')}
-          className="rounded bg-blue-600 px-4 py-2 text-white"
-        >
-          Add Staff
-        </button>
-      </div>
+      <FilterBar active={active} onClear={() => setFilters(defaults)}>
+        <SearchField value={filters.search} onChange={set('search')} placeholder="Name or email" />
+        <SelectField
+          label="Role"
+          value={filters.role}
+          onChange={set('role')}
+          options={[
+            { value: 'all', label: 'All roles' },
+            { value: 'admin', label: 'Admin' },
+            { value: 'staff', label: 'Staff' },
+          ]}
+        />
+        <SelectField
+          label="Status"
+          value={filters.status}
+          onChange={set('status')}
+          options={[
+            { value: 'all', label: 'All' },
+            { value: 'active', label: 'Active' },
+            { value: 'inactive', label: 'Inactive' },
+          ]}
+        />
+        <SelectField
+          label="Sort by"
+          value={filters.sort}
+          onChange={set('sort')}
+          options={[
+            { value: 'newest', label: 'Newest' },
+            { value: 'name', label: 'Name A to Z' },
+            { value: 'last_login', label: 'Last login' },
+          ]}
+        />
+        <div className="ml-auto flex items-end">
+          <button onClick={() => setModal('new')} className="rounded bg-blue-600 px-4 py-2 text-white">
+            +Add Staff
+          </button>
+        </div>
+      </FilterBar>
 
       <div className="overflow-x-auto rounded-lg bg-white shadow">
         <table className="w-full text-left text-sm">
@@ -206,7 +231,14 @@ export default function StaffTab() {
             </tr>
           </thead>
           <tbody>
-            {staff.map((s) => (
+            {filtered.length === 0 && (
+              <tr>
+                <td colSpan="6" className="p-6 text-center text-gray-500">
+                  No staff match your filters
+                </td>
+              </tr>
+            )}
+            {filtered.map((s) => (
               <tr key={s.id} className="border-t">
                 <td className="p-3 font-medium">
                   {s.first_name} {s.last_name}

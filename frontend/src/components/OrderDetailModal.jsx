@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from '../api/axios';
 import { formatPrice, statusStyles } from '../utils/format';
+import OrderHistory from './OrderHistory';
 
 const NEXT = {
     pending: ['paid', 'cancelled'],
@@ -79,7 +80,7 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }) {
                 <div className="mb-4 flex items-center justify-between border-b pb-3">
                     <div>
                         <h2 className="text-xl font-bold">
-                            Order {order ? `#${order.id}` : `#${orderId}`}
+                            Order {order ? order.order_number || `#${order.id}` : `#${orderId}`}
                         </h2>
                         {order?.created_at && (
                             <p className="text-xs text-gray-500">
@@ -186,6 +187,9 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }) {
                                 Order Total: {formatPrice(order.total_amount)}
                             </div>
                         </div>
+
+                        {/* Who changed what */}
+                        <OrderHistory orderId={order.id} refreshKey={order.status} />
 
                         {/* Workflow Actions & Footer */}
                         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">

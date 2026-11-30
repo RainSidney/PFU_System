@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import api from '../api/axios';
 import ProductModal from "../components/ProductModal";
 import { formatPrice } from "../utils/format";
+import ProductFilterBar, { defaultProductFilters, filterProducts } from '../components/ProductFilterBar';
 
 const renderStatusBadge = (stock) => {
     const qty = Number(stock);
@@ -31,7 +32,7 @@ export default function Products(){
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [search, setSearch] = useState('');
+    const [filters, setFilters] = useState(defaultProductFilters);
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState(null);
 
@@ -64,12 +65,10 @@ export default function Products(){
         }
     };
 
-    const filtered = products.filter((p) =>
-        p.product_name.toLowerCase().includes(search.toLowerCase())
-    );
+    const filtered = filterProducts(products, filters);
 
     if(loading) return <p className="p-6">Loading products...</p>;
-    if(error) return <p classnName="p-6 text-red-600">{error}</p>;
+    if(error) return <p className="p-6 text-red-600">{error}</p>;
 
     return(
         <div className="p-6">
@@ -91,13 +90,7 @@ export default function Products(){
                 </button>
             </div>
 
-            <input 
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search..."
-                className="mb-4 w-full rounded border p-2"
-            />
+            <ProductFilterBar products={products} filters={filters} onChange={setFilters} />
 
             <div className="overflow-x-auto rounded-lg bg-white shadow">
                 <table className="w-full text-left text-sm">

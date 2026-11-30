@@ -6,8 +6,11 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Products from './pages/Products';
 import Orders from './pages/Orders';
+import Reports from './pages/Reports'
+import ActivityLog from './pages/ActivityLog';
 import Staff from './pages/Staff';
 import Settings from './pages/Settings';
+
 
 export default function App() {
   return (
@@ -21,6 +24,8 @@ export default function App() {
           <Route path="/orders" element={<Orders />}/>
           <Route element={<AdminRoute />}>
             <Route path="/staff" element={<Staff />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/activity" element={<ActivityLog />} />
           </Route>
           <Route path="/settings" element={<Settings />}/>
         </Route>

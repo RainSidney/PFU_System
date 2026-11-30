@@ -1,41 +1,241 @@
-import { NavLink, Outlet, useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import api from "../api/axios";
 
 const linkClass = ({ isActive }) =>
-    `block rounded px-3 py-2 ${isActive ? 'bg-blue-600 text-white' : 'text-gray-300 hover:bg-gray-700'}`;
+    `group relative flex items-center justify-between rounded-[6px] px-3 py-2 text-[13px] font-medium transition-colors duration-150 ${
+        isActive
+            ? "bg-white/[0.10] text-white"
+            : "text-neutral-400 hover:bg-white/[0.05] hover:text-neutral-200"
+    }`;
 
 export default function Layout() {
     const navigate = useNavigate();
-    const user= JSON.parse(localStorage.getItem('user') || '{}');
+    const location = useLocation();
+    const user = JSON.parse(localStorage.getItem("user") || "{}");
+
+    const [counts, setCounts] = useState({
+        orders: 0,
+        activity: 0,
+    });
 
     const handleLogout = () => {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        navigate("/login");
+    };
 
-        navigate('/login')
-    }
+    useEffect(() => {
+        let isMounted = true;
 
-    return(
-        <div className="flex min-h-screen">
-            <aside className="flex w-60 flex-col bg-gray-800 p-4">
-                <h2 className="mb-6 text-xl font-bold text-white">PFU Inventory</h2>
+        const fetchSidebarCounts = async () => {
+            try {
+                const ordersRes = await api.get("/orders", { params: { status: "pending" } });
+                const pendingOrders = Array.isArray(ordersRes.data) ? ordersRes.data.length : 0;
 
-                <nav className="flex-1 space-y-1">
-                    <NavLink to="/dashboard" className={linkClass}>Dashboard</NavLink>
-                    <NavLink to="/products" className={linkClass}>Products</NavLink>
-                    <NavLink to="/orders" className={linkClass}>Orders</NavLink>
-                    {user.role === 'admin' && (
-                        <NavLink to="/staff" className={linkClass}>Staff</NavLink>
-                    )}
-                    <NavLink to="/settings" className={linkClass}>Settings</NavLink>
-                </nav>
-                    <div className="border-t border-gray-700 pt-4 text-sm text-gray-300">
-                        <p>{user.first_name} {user.last_name}</p>
-                        <p className="mb-3 text-xs capitalize text-gray-400">{user.role}</p>
-                        <button onClick={handleLogout} className="w-full rounded bg-gray-700 p-2 hover:bg-gray-600">Logout
-                        </button>
+                let activityCount = 0;
+                if (user.role === "admin") {
+                    try {
+                        const activityRes = await api.get("/activity");
+                        activityCount = Array.isArray(activityRes.data)
+                            ? activityRes.data.length
+                            : activityRes.data?.total || 0;
+                    } catch {
+                        activityCount = 0;
+                    }
+                }
+
+                if (isMounted) {
+                    setCounts({
+                        orders: pendingOrders,
+                        activity: activityCount,
+                    });
+                }
+            } catch {
+                // Silently ignore if endpoints fail so sidebar stays usable
+            }
+        };
+
+        fetchSidebarCounts();
+        return () => {
+            isMounted = false;
+        };
+    }, [location.pathname, user.role]);
+
+    return (
+        <div className="flex min-h-screen bg-gray-100">
+            <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-white/8 bg-[#0F0F0F] px-3 py-4 text-neutral-300 backdrop-blur-md">
+                {/* Brand Logo */}
+                <div className="mb-6 flex items-center justify-center border-b border-white/8 pb-4">
+                    <img
+                        src="public/images/pfunamedlogo.png"
+                        alt="PFU Inventory"
+                        className="h-16 w-auto max-w-180 object-contain"
+                    />
+                </div>
+
+                {/* Navigation Links */}
+                <nav className="flex-1 space-y-5">
+                    <div className="space-y-0.5">
+                        <NavLink to="/dashboard" className={linkClass}>
+                            {({ isActive }) => (
+                                <>
+                                    {isActive && (
+                                        <span className="absolute inset-y-1 left-0 w-0.75                              rounded-full bg-[#586FFB]" />
+                                    )}
+                                    <span className="flex items-center gap-2.5">
+                                        <svg className="h-4 w-4 shrink-0 text-neutral-400 group-hover:text-neutral-200" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                                        </svg>
+                                        <span>Dashboard</span>
+                                    </span>
+                                </>
+                            )}
+                        </NavLink>
+
+                        <NavLink to="/products" className={linkClass}>
+                            {({ isActive }) => (
+                                <>
+                                    {isActive && (
+                                        <span className="absolute inset-y-1 left-0 w-0.75 rounded-full bg-[#586FFB]" />
+                                    )}
+                                    <span className="flex items-center gap-2.5">
+                                        <svg className="h-4 w-4 shrink-0 text-neutral-400 group-hover:text-neutral-200" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                                        </svg>
+                                        <span>Products</span>
+                                    </span>
+                                </>
+                            )}
+                        </NavLink>
+
+                        <NavLink to="/orders" className={linkClass}>
+                            {({ isActive }) => (
+                                <>
+                                    {isActive && (
+                                        <span className="absolute inset-y-1 left-0 w-0.75 rounded-full bg-[#586FFB]" />
+                                    )}
+                                    <span className="flex items-center gap-2.5">
+                                        <svg className="h-4 w-4 shrink-0 text-neutral-400 group-hover:text-neutral-200" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                                        </svg>
+                                        <span>Orders</span>
+                                    </span>
+                                    {counts.orders > 0 && (
+                                        <span className="rounded-[5px] bg-white/[0.07] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-neutral-300">
+                                            {counts.orders > 99 ? "99+" : counts.orders}
+                                        </span>
+                                    )}
+                                </>
+                            )}
+                        </NavLink>
                     </div>
+
+                    {user.role === "admin" && (
+                        <div className="space-y-0.5">
+                            <p className="px-3 pb-1 text-[11px] font-medium text-neutral-500">
+                                Management
+                            </p>
+
+                            <NavLink to="/staff" className={linkClass}>
+                                {({ isActive }) => (
+                                    <>
+                                        {isActive && (
+                                            <span className="absolute inset-y-1 left-0 w-0.75 rounded-full bg-[#586FFB]" />
+                                        )}
+                                        <span className="flex items-center gap-2.5">
+                                            <svg className="h-4 w-4 shrink-0 text-neutral-400 group-hover:text-neutral-200" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                                            </svg>
+                                            <span>Staff</span>
+                                        </span>
+                                    </>
+                                )}
+                            </NavLink>
+
+                            <NavLink to="/reports" className={linkClass}>
+                                {({ isActive }) => (
+                                    <>
+                                        {isActive && (
+                                            <span className="absolute inset-y-1 left-0 w-0.75 rounded-full bg-[#586FFB]" />
+                                        )}
+                                        <span className="flex items-center gap-2.5">
+                                            <svg className="h-4 w-4 shrink-0 text-neutral-400 group-hover:text-neutral-200" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                                            </svg>
+                                            <span>Reports</span>
+                                        </span>
+                                    </>
+                                )}
+                            </NavLink>
+
+                            <NavLink to="/activity" className={linkClass}>
+                                {({ isActive }) => (
+                                    <>
+                                        {isActive && (
+                                            <span className="absolute inset-y-1 left-0 w-0.75 rounded-full bg-[#586FFB]" />
+                                        )}
+                                        <span className="flex items-center gap-2.5">
+                                            <svg className="h-4 w-4 shrink-0 text-neutral-400 group-hover:text-neutral-200" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                            <span>Activity log</span>
+                                        </span>
+                                        {counts.activity > 0 && (
+                                            <span className="rounded-[5px] bg-white/[0.07] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-neutral-300">
+                                                {counts.activity > 99 ? "99+" : counts.activity}
+                                            </span>
+                                        )}
+                                    </>
+                                )}
+                            </NavLink>
+                        </div>
+                    )}
+
+                    <div className="space-y-0.5">
+                        <p className="px-3 pb-1 text-[11px] font-medium text-neutral-500">
+                            System
+                        </p>
+
+                        <NavLink to="/settings" className={linkClass}>
+                            {({ isActive }) => (
+                                <>
+                                    {isActive && (
+                                        <span className="absolute inset-y-1 left-0 w-0.75 rounded-full bg-[#586FFB]" />
+                                    )}
+                                    <span className="flex items-center gap-2.5">
+                                        <svg className="h-4 w-4 shrink-0 text-neutral-400 group-hover:text-neutral-200" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        </svg>
+                                        <span>Settings</span>
+                                    </span>
+                                </>
+                            )}
+                        </NavLink>
+                    </div>
+                </nav>
+
+                {/* User Footer & Logout */}
+                <div className="mt-4 border-t border-white/8 pt-3 text-xs text-neutral-400">
+                    <p className="font-medium text-neutral-200">
+                        {user.first_name} {user.last_name}
+                    </p>
+                    <p className="mb-2.5 text-[11px] capitalize text-neutral-500">{user.role}</p>
+                    <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="flex w-full items-center justify-center gap-2 rounded-md bg-white/4 px-3 py-1.5 text-xs font-medium text-neutral-300 transition-colors hover:bg-white/[09hover:text-white"
+                    >
+                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                        </svg>
+                        <span>Logout</span>
+                    </button>
+                </div>
             </aside>
-            <main className="flex-1 bg-gray-100">
+
+            <main className="min-w-0 flex-1 bg-gray-100">
                 <Outlet />
             </main>
         </div>

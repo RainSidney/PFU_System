@@ -18,6 +18,13 @@ import storeRoutes from './routes/store.routes.js';
 import customerAuthRoutes from './routes/customerAuth.routes.js';
 import customerRoutes from './routes/customer.routes.js';
 import { startExpiryJob } from './jobs/expireUnpaidOrders.js';
+import { verifyToken } from './middleware/auth.js';
+import { registerAuditHooks } from './auditHooks.js';
+import categoriesManageRoutes from './routes/categoriesManage.routes.js';
+import orderSearchRoutes from './routes/orderSearch.routes.js';
+import activityRoutes from './routes/activity.routes.js';
+import reportsRoutes from './routes/reports.routes.js';
+
 
 const app = express();
 
@@ -27,9 +34,11 @@ app.use(helmet());
 app.use(cors({ origin: [process.env.ADMIN_ORIGIN, process.env.STORE_ORIGIN], credentials: true }));
 app.use(cookieParser());
 app.use(express.json());
+registerAuditHooks(app);    
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/categories', categoriesRoutes);
+app.use('/api/orders/search', verifyToken, orderSearchRoutes);
 app.use('/api/orders', ordersRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api/customers', customersRoutes);
@@ -38,6 +47,10 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/store', storeRoutes);
 app.use('/api/customer/auth', customerAuthRoutes);
 app.use('/api/customer', customerRoutes);
+app.use('/api/activity', activityRoutes);
+app.use('/api/reports', reportsRoutes);
+
+
 
 app.get('/api/health', (req, res) => {
     res.json({status: 'ok'});
