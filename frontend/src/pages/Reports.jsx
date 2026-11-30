@@ -172,7 +172,7 @@ export default function Reports() {
             </thead>
             <tbody>
               {report.rows.map((row, i) => (
-                <tr key={i} className="border-t">
+                <tr key={i} className="border-t border-black/30">
                   {report.columns.map((c) => (
                     <td key={c.key} className="whitespace-nowrap p-3">{row[c.key] ?? ''}</td>
                   ))}

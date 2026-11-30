@@ -239,7 +239,7 @@ export default function StaffTab() {
               </tr>
             )}
             {filtered.map((s) => (
-              <tr key={s.id} className="border-t">
+              <tr key={s.id} className="border-t border-black/30">
                 <td className="p-3 font-medium">
                   {s.first_name} {s.last_name}
                   {s.id === me.id && <span className="ml-2 text-xs text-gray-400">(you)</span>}

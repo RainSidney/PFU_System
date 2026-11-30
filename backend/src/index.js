@@ -24,6 +24,8 @@ import categoriesManageRoutes from './routes/categoriesManage.routes.js';
 import orderSearchRoutes from './routes/orderSearch.routes.js';
 import activityRoutes from './routes/activity.routes.js';
 import reportsRoutes from './routes/reports.routes.js';
+import { UPLOADS_ROOT } from './config/uploads.js';
+import productImageRoutes from './routes/productImages.routes.js';
 
 
 const app = express();
@@ -31,10 +33,19 @@ const app = express();
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
 app.use(helmet());
+app.use(
+    '/uploads',
+    (req, res, next) => {
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    next();
+    },
+    express.static(UPLOADS_ROOT, { maxAge: '7d', index: false })
+);
 app.use(cors({ origin: [process.env.ADMIN_ORIGIN, process.env.STORE_ORIGIN], credentials: true }));
 app.use(cookieParser());
 app.use(express.json());
 registerAuditHooks(app);    
+app.use('/api/products', productImageRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/categories', categoriesRoutes);

@@ -99,7 +99,7 @@ export default function CustomersTab() {
               </tr>
             ) : (
               filtered.map((c) => (
-                <tr key={c.id} className="border-t">
+                <tr key={c.id} className="border-t border-black/30">
                   <td className="p-3 font-medium">
                     {c.first_name} {c.last_name}
                   </td>

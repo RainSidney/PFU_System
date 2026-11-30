@@ -159,7 +159,7 @@ export default function Orders() {
                             </tr>
                         ) : orders.length > 0 ? (
                             orders.map((o) => (
-                                <tr key={o.id} className="border-t hover:bg-gray-50">
+                                <tr key={o.id} className="border-t border-black/30 hover:bg-gray-50">
                                     <td className="p-3 font-medium">{o.order_number || `#${o.id}`}</td>
                                     <td className="p-3">
                                         {o.customer_name}

@@ -40,6 +40,10 @@ const productRule = {
         ),
       };
     }
+    const imageProductId = idFrom(req.path, /^\/(\d+)\/images/);
+    if (imageProductId) {
+      return { product: await one('SELECT product_name FROM products WHERE id = ?', [imageProductId]) };
+    }
     return null;
   },
   describe: (req, body, ctx) => {
@@ -103,6 +107,14 @@ const productRule = {
         entityId: variantId,
         summary: `Deleted variant ${ctx?.variant?.sku || `#${variantId}`}`,
       };
+    }
+    const imageProductId = idFrom(path, /^\/(\d+)\/images/);
+    if (imageProductId) {
+      const name = ctx?.product?.product_name || `#${imageProductId}`;
+      const base = { action: 'product_update', entityType: 'product', entityId: imageProductId };
+      if (req.method === 'POST') return { ...base, summary: `Uploaded ${body?.added ?? ''} image(s) for "${name}"` };
+      if (req.method === 'DELETE') return { ...base, summary: `Removed an image from "${name}"` };
+      if (req.method === 'PUT') return { ...base, summary: `Changed the image order of "${name}"` };
     }
     return null;
   },

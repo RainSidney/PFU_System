@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import api from '../api/axios';
 import CategoryCombobox from './CategoryCombobox';
-import ProductFilterBar, { defaultProductFilters, filterProducts } from '../components/ProductFilterBar';
+import ImageManager from './ImageManager';
 
 
 const emptyForm = {
@@ -37,7 +37,8 @@ export default function ProductModal({product, onClose, onSaved}) {
         color: '',
         stock: 0,
     });
-    const [filters, setFilters] = useState(defaultProductFilters);
+    const [staged, setStaged] = useState([]); // images picked for a NEW product, uploaded after it is saved
+    const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         const fetchCategories = async () => {
@@ -134,16 +135,30 @@ export default function ProductModal({product, onClose, onSaved}) {
                 variants: variants.map((v) => ({ ...v, stock: Number(v.stock) })),
             };
 
+        setSaving(true);
         try{
             if (product) {
                 await api.put(`/products/${product.id}`, payload);
             } else {
-                await api.post('/products', payload);
+                const res = await api.post('/products', payload);
+
+                // A new product has no id until it is saved, so its images are uploaded right after
+                if (staged.length > 0 && res.data?.id) {
+                    try {
+                        const data = new FormData();
+                        staged.forEach((s) => data.append('images', s.file));
+                        await api.post(`/products/${res.data.id}/images`, data);
+                    } catch (uploadErr) {
+                        alert(`The product was created, but its images could not be uploaded: ${uploadErr.response?.data?.message || 'upload failed'}. Open the product and add them again.`);
+                    }
+                }
             }
             onSaved();
         } catch(err) {
             const data = err.response?.data;
             setError(data?.errors?.map((e) => `${e.field}: ${e.message}`).join(',') || data?.message || 'Something went wrong');
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -233,8 +248,13 @@ export default function ProductModal({product, onClose, onSaved}) {
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Image URL</label>
-                        <input name="image_url" value={form.image_url} onChange={handleChange} placeholder="https://example.com/image.jpg" className="w-full rounded border p-2" />
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Images</label>
+                        <ImageManager
+                            productId={product?.id ?? null}
+                            staged={staged}
+                            onStagedChange={setStaged}
+                            onChanged={(imgs) => setForm((prev) => ({ ...prev, image_url: imgs[0]?.url || '' }))}
+                        />
                     </div>
 
                     <div>
@@ -298,16 +318,31 @@ export default function ProductModal({product, onClose, onSaved}) {
                                             <button
                                                 type="button"
                                                 onClick={() => handleSaveVariant(v)}
-                                                className="rounded bg-emerald-600 px-2.5 py-1.5 text-xs text-white hover:bg-emerald-700">
-                                                    Save
+                                                title="Save variant"
+                                                aria-label="Save variant"
+                                                className="rounded bg-emerald-400 p-1.5 text-white transition-colors hover:bg-emerald-700"
+                                            >
+                                                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                                                </svg>
                                             </button>
                                         )}
+
                                         {product && (
                                             <button
                                                 type="button"
                                                 onClick={() => handleDeleteVariant(v, i)}
-                                                className="rounded bg-red-600 px-2.5 py-1.5 text-xs text-white hover:bg-red-700">
-                                                    Delete
+                                                title="Delete variant"
+                                                aria-label="Delete variant"
+                                                className="rounded bg-red-400 p-1.5 text-white transition-colors hover:bg-red-700"
+                                            >
+                                                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                                                    <path
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                                                    />
+                                                </svg>
                                             </button>
                                         )}
                                     </div>
@@ -363,8 +398,8 @@ export default function ProductModal({product, onClose, onSaved}) {
                         <button type="button" onClick={onClose} className="rounded border px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
                             Cancel
                         </button>
-                        <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
-                            Save
+                        <button type="submit" disabled={saving} className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700 disabled:opacity-50">
+                            {saving ? 'Saving...' : 'Save'}
                         </button>
                     </div>
                 </form>

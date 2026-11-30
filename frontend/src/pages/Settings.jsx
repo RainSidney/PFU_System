@@ -114,7 +114,7 @@ export default function Settings() {
           <p className="mb-1 text-sm text-gray-500">Last login</p>
           <p className="mb-4">{formatDateTime(profile.last_login_at)}</p>
 
-          <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-white">
+          <button type="submit" className="rounded bg-[#586FFB] px-4 py-2 text-white">
             Save profile
           </button>
         </form>
@@ -145,7 +145,7 @@ export default function Settings() {
             className={`${inputClass} mb-4`}
           />
 
-          <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-white">
+          <button type="submit" className="rounded bg-[#586FFB] px-4 py-2 text-white">
             Change password
           </button>
         </form>

@@ -129,7 +129,7 @@ export default function ActivityLog() {
               result.data.map((e) => {
                 const [label, style] = ACTIONS[e.action] || [e.action, 'bg-gray-100 text-gray-700'];
                 return (
-                  <tr key={e.id} className="border-t">
+                  <tr key={e.id} className="border-t border-black/30">
                     <td className="whitespace-nowrap p-3 text-gray-600">{formatDateTime(e.created_at)}</td>
                     <td className="p-3">
                       {e.user_name}

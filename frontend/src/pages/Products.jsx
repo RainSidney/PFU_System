@@ -55,7 +55,7 @@ export default function Products(){
     }, []);
 
     const handleDelete = async (product) => {
-        if(!window.confirm(`Delete "${product.product_name}"$`)) return;
+        if(!window.confirm(`Delete "${product.product_name}"?`)) return;
 
         try {
             await api.delete(`/products/${product.id}`);
@@ -96,52 +96,83 @@ export default function Products(){
                 <table className="w-full text-left text-sm">
                     <thead className="bg-gray-50 text-gray-600">
                         <tr>
+                            <th className="p-3">Image</th>
                             <th className="p-3">Product</th>
                             <th className="p-3">Category</th>
                             <th className="p-3">Price</th>
                             <th className="p-3">Total Stock</th>
                             <th className="p-3">Status</th>
-                            <th className="p-3 text-right">Actions</th>
+                            <th className="p-3 text-right pr-10">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filtered.length > 0 ? (
                             filtered.map((p) => (
-                                <tr key={p.id} className="border-t">
+                                <tr key={p.id} className="border-t border-black/30">
+                                    <td className="p-3">
+                                        {p.image_url ? (
+                                            <img
+                                                src={p.image_url}
+                                                alt={p.product_name}
+                                                loading="lazy"
+                                                className="h-12 w-12 rounded border object-cover"
+                                            />
+                                        ) : (
+                                            <div className="flex h-12 w-12 items-center justify-center rounded border bg-gray-100 text-[10px] text-gray-400">
+                                                No image
+                                            </div>
+                                        )}
+                                    </td>
                                     <td className="p-3 font-medium">{p.product_name}</td>
                                     <td className="p-3">{p.category_name || 'Uncategorized'}</td>
                                     <td className="p-3">{formatPrice(p.price)}</td>
                                     <td className="p-3">{p.total_stock}</td>
                                     <td className="p-3">{renderStatusBadge(p.total_stock)}</td>
-                                    <td className="p-3 text-right">
-                                        <div className="inline-flex items-center gap-2">
+                                    <td className="p-3 text-right pr-10">
+                                        <div className="inline-flex items-center gap-1.5">
                                             <button
                                                 type="button"
                                                 onClick={() => {
                                                     setEditing(p);
                                                     setModalOpen(true);
                                                 }}
-                                                className="rounded border px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100"
+                                                title="Edit product"
+                                                aria-label="Edit product"
+                                                className="rounded border border-gray-200 p-1.5 text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-900"
                                             >
-                                                Edit
+                                                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                                                    <path
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                                                    />
+                                                </svg>
                                             </button>
 
                                             {isAdmin && (
                                                 <button
                                                     type="button"
                                                     onClick={() => handleDelete(p)}
-                                                    className="rounded bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-700"
+                                                    title="Delete product"
+                                                    aria-label="Delete product"
+                                                    className="rounded bg-red-400 p-1.5 text-white transition-colors hover:bg-red-700"
                                                 >
-                                                    Delete
+                                                    <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                                                        <path
+                                                            strokeLinecap="round"
+                                                            strokeLinejoin="round"
+                                                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                                                        />
+                                                    </svg>
                                                 </button>
-                                            )} 
+                                            )}
                                         </div>
                                     </td>
                                 </tr> 
                             ))
                         ) : (
                             <tr>
-                                <td colSpan="5" className="p-6 text-center text-gray-500">
+                                <td colSpan="7" className="p-6 text-center text-gray-500">
                                 No Products found
                                 </td>
                             </tr>
