@@ -230,21 +230,24 @@ export default function ProductModal({product, onClose, onSaved}) {
                     )}
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Product Name</label>
-                        <input name="name" value={form.name} onChange={handleChange} placeholder="Product Name" className="w-full rounded border p-2" />
+                        <input name="name" value={form.name} onChange={handleChange} placeholder="Product Name" className="w-full rounded border border-black/30 p-2" />
                     </div>
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
                         <CategoryCombobox
-                            categories={categories}
-                            value={form.category_id}
-                            onChange={(id) => setForm((prev) => ({ ...prev, category_id: id }))}
-                            onCreated={(c) => setCategories((prev) => [...prev, c])}
+                        categories={categories}
+                        value={form.category_id}
+                        onChange={(id) => setForm((prev) => ({ ...prev, category_id: id }))}
+                        onCreated={(c) => {
+                            setCategories((prev) => [...prev, c]);
+                            setForm((prev) => ({ ...prev, category_id: c.id }));
+                        }}
                         />
 
                     </div>
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Product Description</label>
-                        <input name="description" value={form.description} onChange={handleChange} placeholder="Product Description" className="w-full rounded border p-2" />
+                        <input name="description" value={form.description} onChange={handleChange} placeholder="Product Description" className="w-full rounded border border-black/30 p-2" />
                     </div>
 
                     <div>
@@ -259,17 +262,17 @@ export default function ProductModal({product, onClose, onSaved}) {
 
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Price</label>
-                        <input name="price" value={form.price} onChange={handleChange} placeholder="0.00" className="w-full rounded border p-2" />
+                        <input name="price" value={form.price} onChange={handleChange} placeholder="0.00" className="w-full rounded border border-black/30 p-2" />
                     </div>
 
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Sizes</label>
-                        <input name="sizes" value={form.sizes} onChange={handleChange} placeholder="xs, s, m, l, xl, na," className="w-full rounded border p-2" />
+                        <input name="sizes" value={form.sizes} onChange={handleChange} placeholder="xs, s, m, l, xl, na," className="w-full rounded border border-black/30 p-2" />
                     </div>
 
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Colors</label>
-                        <input name="colors" value={form.colors} onChange={handleChange} placeholder="black, white, blue" className="w-full rounded border p-2" />
+                        <input name="colors" value={form.colors} onChange={handleChange} placeholder="black, white, blue" className="w-full rounded border border-black/30 p-2" />
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -294,7 +297,7 @@ export default function ProductModal({product, onClose, onSaved}) {
                             <h3 className="mb-2 font-semibold text-gray-800">Generated Variants ({variants.length})</h3>
                             <div className="space-y-2 max-h-60 overflow-y-auto">
                                 {variants.map((v, i) => (
-                                    <div key={v.id ?? i} className="flex flex-wrap items-center gap-2 rounded border bg-gray-50 p-3">
+                                    <div key={v.id ?? i} className="flex flex-wrap items-center gap-2 rounded border border-black/30 bg-gray-50 p-3">
 
                                         <div className="w-32 text-sm font-medium text-gray-700">
                                             {v.size} / {v.color}
@@ -303,7 +306,7 @@ export default function ProductModal({product, onClose, onSaved}) {
                                         <div className="flex-1">
                                             <input type="text" value={v.sku} onChange={(e) => updateVariant(i, 'sku', e.target.value)}
                                             placeholder="SKU"
-                                            className="w-full rounded border bg-white p-1.5 text-sm"/>
+                                            className="w-full rounded border border-black/30 bg-white p-1.5 text-sm"/>
                                         </div>
 
                                         <div className="w-24">
@@ -311,7 +314,7 @@ export default function ProductModal({product, onClose, onSaved}) {
                                             value={v.stock}
                                             onChange={(e) => updateVariant(i, 'stock', e.target.value)} 
                                             placeholder="Stock"
-                                            className="w-full rounded border bg-white p-1.5 text-sm"/>
+                                            className="w-full rounded border border-black/30 bg-white p-1.5 text-sm"/>
                                         </div>
 
                                         {product && v.id && (
@@ -361,28 +364,28 @@ export default function ProductModal({product, onClose, onSaved}) {
                                     value={newVariant.sku}
                                     onChange={(e) => setNewVariant((prev) => ({ ...prev, sku: e.target.value }))}
                                     placeholder="SKU"
-                                    className="min-w-32 flex-1 rounded border bg-white p-1.5 text-sm"
+                                    className="min-w-32 flex-1 rounded border border-black/30 bg-white p-1.5 text-sm"
                                 />
                                 <input
                                     type="text"
                                     value={newVariant.size}
                                     onChange={(e) => setNewVariant((prev) => ({ ...prev, size: e.target.value }))}
                                     placeholder="Size"
-                                    className="w-24 rounded border bg-white p-1.5 text-sm"
+                                    className="w-24 rounded border border-black/30 bg-white p-1.5 text-sm"
                                 />
                                 <input
                                     type="text"
                                     value={newVariant.color}
                                     onChange={(e) => setNewVariant((prev) => ({ ...prev, color: e.target.value }))}
                                     placeholder="Color"
-                                    className="w-28 rounded border bg-white p-1.5 text-sm"
+                                    className="w-28 rounded border border-black/30 bg-white p-1.5 text-sm"
                                 />
                                 <input
                                     type="number"
                                     value={newVariant.stock}
                                     onChange={(e) => setNewVariant((prev) => ({ ...prev, stock: e.target.value }))}
                                     placeholder="Stock"
-                                    className="w-24 rounded border bg-white p-1.5 text-sm"
+                                    className="w-24 rounded border border-black/30 bg-white p-1.5 text-sm"
                                 />
                                 <button
                                     type="button"
@@ -395,10 +398,10 @@ export default function ProductModal({product, onClose, onSaved}) {
                         </div>
                     )}
                     <div className="mt-6 flex justify-end gap-2 border-t pt-4">
-                        <button type="button" onClick={onClose} className="rounded border px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                        <button type="button" onClick={onClose} className="rounded border border-black/30 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
                             Cancel
                         </button>
-                        <button type="submit" disabled={saving} className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700 disabled:opacity-50">
+                        <button type="submit" disabled={saving} className="rounded bg-[#586FFB] px-4 py-2 text-sm text-white hover:bg-blue-700 disabled:opacity-50">
                             {saving ? 'Saving...' : 'Save'}
                         </button>
                     </div>

@@ -113,7 +113,7 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }) {
                 ) : (
                     <div className="space-y-5">
                         {/* Customer & Shipping Info */}
-                        <div className="rounded border bg-gray-50 p-3 text-sm">
+                        <div className="rounded border border-black/30 bg-gray-50 p-3 text-sm">
                             <h3 className="mb-1 font-semibold text-gray-800">Customer & Shipping</h3>
                             <p className="text-gray-700">
                                 <span className="font-medium">Name:</span> {order.customer_name || '-'}
@@ -129,7 +129,7 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }) {
                         </div>
 
                         {/* Items Table */}
-                        <div className="overflow-x-auto rounded border">
+                        <div className="overflow-x-auto rounded border border-black/30">
                             <table className="w-full text-left text-sm">
                                 <thead className="bg-gray-50 text-gray-600">
                                     <tr>
@@ -146,7 +146,7 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }) {
                                             const lineTotal =
                                                 Number(item.quantity) * Number(item.unit_price);
                                             return (
-                                                <tr key={item.id} className="border-t">
+                                                <tr key={item.id} className="border-t border-black/30">
                                                     <td className="p-2.5 font-medium">
                                                         {item.product_name}
                                                         {item.sku && (
@@ -200,7 +200,7 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }) {
                                         type="button"
                                         disabled={submitting}
                                         onClick={() => changeStatus(nextStatus)}
-                                        className={`rounded px-3 py-1.5 text-xs font-medium capitalize disabled:opacity-50 ${actionButtonStyle(
+                                        className={`rounded bg-[#586FFB] px-3 py-1.5 text-xs font-medium capitalize disabled:opacity-50 ${actionButtonStyle(
                                             nextStatus
                                         )}`}
                                     >
@@ -212,7 +212,7 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }) {
                             <button
                                 type="button"
                                 onClick={onClose}
-                                className="rounded border px-4 py-1.5 text-sm text-gray-700 hover:bg-gray-100"
+                                className="rounded border border-black/30 px-4 py-1.5 text-sm text-gray-700 hover:bg-gray-100"
                             >
                                 Close
                             </button>

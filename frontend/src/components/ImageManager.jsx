@@ -20,7 +20,9 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
   const [images, setImages] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [dragging, setDragging] = useState(false);
+  const [draggingDropzone, setDraggingDropzone] = useState(false);
+  const [draggedIndex, setDraggedIndex] = useState(null);
+  const [dragOverIndex, setDragOverIndex] = useState(null);
   const inputRef = useRef(null);
 
   // Lets the cleanup below see the latest list
@@ -85,14 +87,15 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
     }
   };
 
-  const move = async (index, delta) => {
-    const target = index + delta;
-    if (target < 0 || target >= count) return;
+  const reorder = async (fromIndex, toIndex) => {
+    if (fromIndex === null || toIndex === null || fromIndex === toIndex) return;
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= count || toIndex >= count) return;
     setError('');
 
     if (!serverMode) {
       const next = [...staged];
-      [next[index], next[target]] = [next[target], next[index]];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
       onStagedChange(next);
       return;
     }
@@ -100,7 +103,8 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
     setBusy(true);
     try {
       const next = [...images];
-      [next[index], next[target]] = [next[target], next[index]];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
       await api.put(`/products/${productId}/images/order`, { order: next.map((i) => i.id) });
       await load();
     } catch (err) {
@@ -131,7 +135,10 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
     }
   };
 
-  const small = 'rounded border px-1.5 py-0.5 text-xs hover:bg-gray-100 disabled:opacity-40';
+  const resetDragState = () => {
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  };
 
   return (
     <div>
@@ -141,45 +148,91 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
 
       {count > 0 && (
         <ul className="mb-3 flex flex-wrap gap-3">
-          {items.map((item, i) => (
-            <li key={item.key} className="w-24">
-              <div className="relative">
-                <img src={item.src} alt={`Product ${i + 1}`} className="h-24 w-24 rounded border object-cover" />
+          {items.map((item, i) => {
+            const isDragging = draggedIndex === i;
+            const isTarget = dragOverIndex === i && draggedIndex !== i;
+
+            return (
+              <li
+                key={item.key}
+                draggable={!busy}
+                onDragStart={(e) => {
+                  setDraggedIndex(i);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', String(i));
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverIndex !== i) setDragOverIndex(i);
+                }}
+                onDragLeave={() => {
+                  if (dragOverIndex === i) setDragOverIndex(null);
+                }}
+                onDrop={async (e) => {
+                  e.preventDefault();
+                  const raw = e.dataTransfer.getData('text/plain');
+                  const sourceIndex = draggedIndex ?? (raw !== '' ? Number(raw) : null);
+                  resetDragState();
+                  await reorder(sourceIndex, i);
+                }}
+                onDragEnd={resetDragState}
+                className={`group relative h-24 w-24 select-none rounded border transition-all ${
+                  busy ? 'cursor-not-allowed opacity-70' : 'cursor-grab active:cursor-grabbing'
+                } ${isDragging ? 'scale-95 opacity-45' : 'opacity-100'} ${
+                  isTarget ? 'ring-2 ring-[#586FFB] border-[#586FFB]' : 'border-gray-200'
+                }`}
+              >
+                <img
+                  src={item.src}
+                  alt={`Product ${i + 1}`}
+                  draggable={false}
+                  className="h-full w-full rounded object-cover"
+                />
+
                 {i === 0 && (
-                  <span className="absolute left-1 top-1 rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                  <span className="pointer-events-none absolute top-1 left-1 rounded bg-[#586FFB] px-1.5 py-0.5 text-[10px] font-medium text-white shadow-sm">
                     Main
                   </span>
                 )}
-              </div>
-              <div className="mt-1 flex justify-between gap-1">
-                <button type="button" className={small} disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label="Move left">
-                  &larr;
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    remove(i);
+                  }}
+                  title="Remove image"
+                  aria-label="Remove image"
+                  className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white opacity-90 transition-all hover:bg-red-600 focus:opacity-100 disabled:opacity-40 sm:opacity-0 sm:group-hover:opacity-100"
+                >
+                  <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
                 </button>
-                <button type="button" className={`${small} text-red-600`} disabled={busy} onClick={() => remove(i)} aria-label="Remove image">
-                  Remove
-                </button>
-                <button type="button" className={small} disabled={busy || i === count - 1} onClick={() => move(i, 1)} aria-label="Move right">
-                  &rarr;
-                </button>
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
 
       <div
         onDragOver={(e) => {
+          // Only treat as a file drop if files are being dragged from outside
+          if (!Array.from(e.dataTransfer.types).includes('Files')) return;
           e.preventDefault();
-          setDragging(true);
+          setDraggingDropzone(true);
         }}
-        onDragLeave={() => setDragging(false)}
+        onDragLeave={() => setDraggingDropzone(false)}
         onDrop={(e) => {
+          if (!Array.from(e.dataTransfer.types).includes('Files')) return;
           e.preventDefault();
-          setDragging(false);
+          setDraggingDropzone(false);
           addFiles(e.dataTransfer.files);
         }}
-        className={`rounded border-2 border-dashed p-4 text-center text-sm ${
-          dragging ? 'border-blue-500 bg-blue-50' : 'border-gray-300 bg-gray-50'
+        className={`rounded border-2 border-dashed p-4 text-center text-sm transition-colors ${
+          draggingDropzone ? 'border-[#586FFB] bg-[#586FFB]/5' : 'border-gray-300 bg-gray-50'
         }`}
       >
         <p className="text-gray-600">Drag images here, or</p>
@@ -203,7 +256,7 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
           }}
         />
         <p className="mt-2 text-xs text-gray-400">
-          JPG, PNG, or WebP, up to 5 MB each ({count}/{MAX_FILES}). The first image is the main one.
+          JPG, PNG, or WebP, up to 5 MB each ({count}/{MAX_FILES}). Drag thumbnails to reorder; first image is main.
           {!serverMode && count > 0 && ' New images are uploaded when you click Save.'}
         </p>
       </div>

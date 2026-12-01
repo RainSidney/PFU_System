@@ -19,6 +19,8 @@ export default function Layout() {
         activity: 0,
     });
 
+    const seenKey = `pfu_seen_activity_${user?.id || user?.email || "admin"}`;
+
     const handleLogout = () => {
         localStorage.removeItem("token");
         localStorage.removeItem("user");
@@ -36,10 +38,42 @@ export default function Layout() {
                 let activityCount = 0;
                 if (user.role === "admin") {
                     try {
-                        const activityRes = await api.get("/activity");
-                        activityCount = Array.isArray(activityRes.data)
-                            ? activityRes.data.length
-                            : activityRes.data?.total || 0;
+                        const activityRes = await api.get("/activity", { params: { page: 1, limit: 50 } });
+                        const payload = activityRes.data;
+                        const entries = Array.isArray(payload)
+                            ? payload
+                            : Array.isArray(payload?.data)
+                              ? payload.data
+                              : [];
+                        const total = Array.isArray(payload)
+                            ? payload.length
+                            : Number(payload?.total ?? entries.length) || 0;
+
+                        const latestId = entries.length > 0 ? Number(entries[0].id) || 0 : 0;
+
+                        if (location.pathname === "/activity") {
+                            localStorage.setItem(
+                                seenKey,
+                                JSON.stringify({ lastId: latestId, lastTotal: total })
+                            );
+                            activityCount = 0;
+                        } else {
+                            const seen = JSON.parse(localStorage.getItem(seenKey) || "null");
+                            if (!seen) {
+                                // First time tracking: show current count until visited once
+                                activityCount = total;
+                            } else if (seen.lastId > 0 && entries.length > 0) {
+                                const unseenInBatch = entries.filter(
+                                    (item) => (Number(item.id) || 0) > seen.lastId
+                                ).length;
+                                activityCount =
+                                    entries.length < 50
+                                        ? unseenInBatch
+                                        : Math.max(unseenInBatch, total - (seen.lastTotal || 0));
+                            } else {
+                                activityCount = Math.max(0, total - (seen.lastTotal || 0));
+                            }
+                        }
                     } catch {
                         activityCount = 0;
                     }
@@ -60,7 +94,7 @@ export default function Layout() {
         return () => {
             isMounted = false;
         };
-    }, [location.pathname, user.role]);
+    }, [location.pathname, user.role, seenKey]);
 
     return (
         <div className="flex min-h-screen bg-gray-100">
@@ -68,7 +102,7 @@ export default function Layout() {
                 {/* Brand Logo */}
                 <div className="mb-6 flex items-center justify-center border-b border-white/8 pb-4">
                     <img
-                        src="public/images/pfunamedlogo.png"
+                        src="/images/pfunamedlogo.png"
                         alt="PFU Inventory"
                         className="h-16 w-auto max-w-180 object-contain"
                     />
@@ -81,7 +115,7 @@ export default function Layout() {
                             {({ isActive }) => (
                                 <>
                                     {isActive && (
-                                        <span className="absolute inset-y-1 left-0 w-0.75                              rounded-full bg-[#586FFB]" />
+                                        <span className="absolute inset-y-1 left-0 w-0.75 rounded-full bg-[#586FFB]" />
                                     )}
                                     <span className="flex items-center gap-2.5">
                                         <svg className="h-4 w-4 shrink-0 text-neutral-400 group-hover:text-neutral-200" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
@@ -225,7 +259,7 @@ export default function Layout() {
                     <button
                         type="button"
                         onClick={handleLogout}
-                        className="flex w-full items-center justify-center gap-2 rounded-md bg-white/4 px-3 py-1.5 text-xs font-medium text-neutral-300 transition-colors hover:bg-white/[09hover:text-white"
+                        className="flex w-full items-center justify-center gap-2 rounded-md bg-white/4 px-3 py-1.5 text-xs font-medium text-neutral-300 transition-colors hover:bg-white/[0.08] hover:text-white"
                     >
                         <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />

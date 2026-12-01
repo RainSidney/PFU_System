@@ -5,37 +5,433 @@ import ProductCard from '../components/ProductCard';
 import { Spinner, ErrorMessage, btnPrimary } from '../components/ui';
 import { getErrorMessage } from '../utils/format';
 
+// Experiment controls for hero slide headings (tweak freely while testing)
+const HERO_EXPERIMENT = {
+  fontFamily: '"Oswald", "Anton", sans-serif', // try '"Anton", "Oswald", sans-serif'
+  fontWeight: 800,
+  italic: true,          // true = slanted like the PRAY sample, false = upright
+  scaleX: 1.50,          // wideness: 1 = normal, 1.15–1.3 = stretched wider
+  scaleY: 1.06,          // height: 1 = normal, 1.05–1.15 = taller
+  tracking: '0.04em',    // letter spacing
+  strokeWidth: '2px',    // extra thickness: '0px', '0.75px', '1px', '1.5px'
+  // Options: 'center' | 'bottom-left' | 'bottom-center' | 'top-left'
+  position: 'bottom-left',
+};
+
+const POSITION_CLASSES = {
+  center: 'items-center justify-center text-center px-6 py-16',
+  'bottom-center': 'items-center justify-end text-center px-6 pb-16 pt-12',
+  'bottom-left': 'items-start justify-end text-left px-6 pb-16 pt-12 sm:px-12 lg:px-16',
+  'top-left': 'items-start justify-start text-left px-6 pt-24 pb-12 sm:px-12 lg:px-16',
+};
+
+// 1. Video -> 2. Image -> 3. Video -> 4. Image
+const HERO_SLIDES = [
+  {
+    id: 'slide-1',
+    type: 'video',
+    src: '/videos/herovid1.mp4',
+    poster: '/images/hero-1-poster.jpg',
+    heading: 'PRAY FOR US',
+    subtext: 'Visit us now down below',
+    shopLabel: 'Shop',
+    shopTo: '/shop',
+    aboutLabel: 'About',
+    aboutTo: '/about',
+  },
+  {
+    id: 'slide-2',
+    type: 'image',
+    src: '/images/heroimg1.jpg',
+    alt: 'PFU Clothing Line featured collection',
+    heading: 'Saint Ice',
+    subtext: 'Battle MC Ambassador',
+    aboutLabel: 'About',
+    aboutTo: '/about',
+  },
+  {
+    id: 'slide-3',
+    type: 'video',
+    src: '/videos/herovid2.mp4',
+    poster: '/images/hero-3-poster.jpg',
+    heading: 'T-shirts collection',
+    subtext: 'Check out our latest designs',
+    shopLabel: 'Shop',
+    shopTo: '/shop/T-shirt',
+  },
+  {
+    id: 'slide-4',
+    type: 'image',
+    src: '/images/heroimg2.jpg',
+    alt: 'PFU Clothing Line essentials',
+    heading: 'cap collection',
+    subtext: 'learn more about us.',
+    shopLabel: 'Shop',
+    shopTo: '/shop',
+    aboutLabel: 'About',
+    aboutTo: '/about',
+  },
+];
+
+// Extract primary image URL from a product regardless of backend field shape
+const getProductCover = (product) => {
+  if (!product) return null;
+  if (product.image_url) return product.image_url;
+  if (product.cover_image) return product.cover_image;
+  if (product.thumbnail) return product.thumbnail;
+  if (Array.isArray(product.images) && product.images.length > 0) {
+    const first = product.images[0];
+    return typeof first === 'string' ? first : first?.url || null;
+  }
+  return null;
+};
+
+// Automatically adapts Bento spans to any category count without leaving empty grid gaps
+const getBentoTileSpan = (index, total) => {
+  if (total === 1) return 'col-span-2 md:col-span-4 md:row-span-2 min-h-[260px]';
+  if (total === 2) return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[260px]';
+  if (total === 3) {
+    return index === 0
+      ? 'col-span-2 md:col-span-2 md:row-span-2 min-h-[260px]'
+      : 'col-span-1 md:col-span-2 md:row-span-1 min-h-[200px]';
+  }
+  if (total === 4) {
+    if (index === 0) return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[260px]';
+    if (index === 1) return 'col-span-2 md:col-span-2 md:row-span-1 min-h-[200px]';
+    return 'col-span-1 md:col-span-1 md:row-span-1 min-h-[200px]';
+  }
+
+  // 5+ categories: repeating 5-item bento cycle with clean remainder fill
+  const pos = index % 5;
+  const remaining = total - index;
+
+  if (pos === 0) {
+    if (remaining === 1) return 'col-span-2 md:col-span-4 md:row-span-1 min-h-[220px]';
+    if (remaining === 2) return 'col-span-2 md:col-span-2 md:row-span-1 min-h-[220px]';
+    return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[260px]';
+  }
+  if (pos === 1) {
+    return remaining === 1
+      ? 'col-span-2 md:col-span-2 md:row-span-2 min-h-[260px]'
+      : 'col-span-2 md:col-span-2 md:row-span-1 min-h-[200px]';
+  }
+  if (pos === 2 && remaining === 1) {
+    return 'col-span-2 md:col-span-2 md:row-span-1 min-h-[200px]';
+  }
+  return 'col-span-1 md:col-span-1 md:row-span-1 min-h-[200px]';
+};
+
+function CategoryBentoCard({ category, images, spanClass }) {
+  const [hovered, setHovered] = useState(false);
+  const [slideIndex, setSlideIndex] = useState(0);
+
+  useEffect(() => {
+    if (!hovered || images.length <= 1) {
+      setSlideIndex(0);
+      return;
+    }
+
+    // Advance immediately on hover so the user gets instant visual feedback, then loop
+    setSlideIndex(1 % images.length);
+    const interval = window.setInterval(() => {
+      setSlideIndex((prev) => (prev + 1) % images.length);
+    }, 1150);
+
+    return () => window.clearInterval(interval);
+  }, [hovered, images.length]);
+
+  const hasImages = images.length > 0;
+
+  return (
+    <Link
+      to={`/shop?category=${category.id}`}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-neutral-900 p-5 text-white shadow-sm transition-transform duration-300 hover:-translate-y-0.5 ${spanClass}`}
+    >
+      {/* Background Product Images (First product cover by default, slideshow on hover) */}
+      {hasImages ? (
+        images.map((src, idx) => (
+          <img
+            key={`${category.id}-${idx}-${src}`}
+            src={src}
+            alt={`${category.name} product ${idx + 1}`}
+            loading="lazy"
+            className={`absolute inset-0 h-full w-full object-cover transition-all duration-700 ease-out ${
+              idx === slideIndex ? 'scale-105 opacity-100' : 'scale-100 opacity-0'
+            }`}
+          />
+        ))
+      ) : (
+        <div className="absolute inset-0 bg-gradient-to-br from-neutral-800 via-neutral-900 to-black" />
+      )}
+
+      {/* Subtle vignette so background image remains clearly visible while keeping text crisp */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/25 transition-opacity duration-300 group-hover:from-black/80 group-hover:via-black/15" />
+
+      {/* Top Row: Slide Progress Dots (only when hovering with multiple product images) */}
+      <div className="relative z-10 flex items-center justify-between">
+        {images.length > 1 ? (
+          <div
+            className={`flex items-center gap-1.5 rounded-full bg-black/40 px-2.5 py-1 backdrop-blur-xs transition-opacity duration-300 ${
+              hovered ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
+            {images.map((_, idx) => (
+              <span
+                key={idx}
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  idx === slideIndex ? 'w-4 bg-white' : 'w-1.5 bg-white/45'
+                }`}
+              />
+            ))}
+          </div>
+        ) : (
+          <span />
+        )}
+
+        <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/35 text-white backdrop-blur-xs transition-all duration-300 group-hover:border-white group-hover:bg-white group-hover:text-neutral-950">
+          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M7 17L17 7M9 7h8v8" />
+          </svg>
+        </span>
+      </div>
+
+      {/* Foreground Category Name */}
+      <div className="relative z-10 mt-auto pt-8">
+        <h3 className="font-display text-2xl font-bold tracking-wide text-white uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] sm:text-3xl">
+          {category.name}
+        </h3>
+        <p className="mt-0.5 text-xs font-medium text-white/80 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
+          {hasImages
+            ? `${images.length} ${images.length === 1 ? 'piece' : 'pieces'}`
+            : 'Explore collection'}
+        </p>
+      </div>
+    </Link>
+  );
+}
+
 export default function Home() {
   const [featured, setFeatured] = useState([]);
   const [latest, setLatest] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [categoryImages, setCategoryImages] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+
   useEffect(() => {
+    let active = true;
+
     Promise.all([
       api.get('/store/products', { params: { featured: 1, limit: 4 } }),
       api.get('/store/products', { params: { sort: 'newest', limit: 8 } }),
       api.get('/store/categories'),
     ])
-      .then(([f, l, c]) => {
+      .then(async ([f, l, c]) => {
+        if (!active) return;
+        const cats = Array.isArray(c.data) ? c.data : [];
         setFeatured(f.data.data);
         setLatest(l.data.data);
-        setCategories(c.data);
+        setCategories(cats);
+
+        // Fetch product images for each category (first product's image becomes default cover)
+        const entries = await Promise.all(
+          cats.map(async (cat) => {
+            try {
+              const res = await api.get('/store/products', {
+                params: { category: cat.id, limit: 8 },
+              });
+              const list = Array.isArray(res.data?.data)
+                ? res.data.data
+                : Array.isArray(res.data)
+                  ? res.data
+                  : [];
+              const covers = Array.from(
+                new Set(list.map(getProductCover).filter(Boolean))
+              );
+              return [cat.id, covers];
+            } catch {
+              return [cat.id, []];
+            }
+          })
+        );
+
+        if (active) {
+          setCategoryImages(Object.fromEntries(entries));
+        }
       })
-      .catch((err) => setError(getErrorMessage(err)))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (active) setError(getErrorMessage(err));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    if (paused) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, [paused]);
+
+  const currentSlide = HERO_SLIDES[activeIndex];
+  const placementClass = POSITION_CLASSES[HERO_EXPERIMENT.position] || POSITION_CLASSES.center;
+  const isLeftAligned = HERO_EXPERIMENT.position.endsWith('left');
+
+  const goPrev = () => {
+    setActiveIndex((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
+  };
+
+  const goNext = () => {
+    setActiveIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+  };
 
   return (
     <div>
-      <section className="bg-neutral-900 text-white">
-        <div className="mx-auto max-w-6xl px-4 py-20 text-center">
-          <h1 className="mb-3 text-4xl font-bold tracking-tight sm:text-5xl">PFU Clothing Line</h1>
-          <p className="mb-6 text-neutral-300">Everyday pieces, simple fits, made to last.</p>
-          <Link to="/shop" className="inline-block rounded bg-white px-6 py-3 font-medium text-neutral-900">
-            Shop now
-          </Link>
+      {/* Hero Section: Video -> Image -> Video -> Image */}
+      <section className="relative h-[75vh] min-h-[500px] max-h-[860px] w-full overflow-hidden bg-neutral-950 text-white">
+        {HERO_SLIDES.map((slide, idx) => {
+          const isCurrent = idx === activeIndex;
+          return (
+            <div
+              key={slide.id}
+              className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+                isCurrent ? 'z-10 opacity-100' : 'pointer-events-none z-0 opacity-0'
+              }`}
+            >
+              {slide.type === 'video' ? (
+                <video
+                  src={slide.src}
+                  poster={slide.poster}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <img
+                  src={slide.src}
+                  alt={slide.alt || slide.heading}
+                  className="h-full w-full object-cover"
+                />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/25" />
+            </div>
+          );
+        })}
+
+        {/* Positioned Overlay Text & Actions */}
+        <div className={`relative z-20 mx-auto flex h-full w-full max-w-7xl flex-col ${placementClass}`}>
+          <h1
+            style={{
+              fontFamily: HERO_EXPERIMENT.fontFamily,
+              fontWeight: HERO_EXPERIMENT.fontWeight,
+              letterSpacing: HERO_EXPERIMENT.tracking,
+              WebkitTextStroke:
+                HERO_EXPERIMENT.strokeWidth !== '0px'
+                  ? `${HERO_EXPERIMENT.strokeWidth} currentColor`
+                  : 'none',
+              transform: `scale(${HERO_EXPERIMENT.scaleX}, ${HERO_EXPERIMENT.scaleY})`,
+              transformOrigin: isLeftAligned ? 'left center' : 'center center',
+            }}
+            className={`mb-3 max-w-4xl text-5xl leading-[0.95] uppercase sm:text-7xl ${
+              HERO_EXPERIMENT.italic ? 'italic' : 'not-italic'
+            }`}
+          >
+            {currentSlide.heading}
+          </h1>
+
+          <p className="mb-6 max-w-xl text-sm text-neutral-200 sm:text-base">
+            {currentSlide.subtext}
+          </p>
+
+          <div className={`flex flex-wrap items-center gap-3 ${isLeftAligned ? 'justify-start' : 'justify-center'}`}>
+            {currentSlide.shopLabel && (
+              <Link
+                to={currentSlide.shopTo || '/shop'}
+                className="rounded-full bg-white px-6 py-2.5 text-sm font-medium text-neutral-950 transition-colors hover:bg-neutral-200"
+              >
+                {currentSlide.shopLabel}
+              </Link>
+            )}
+
+            {currentSlide.aboutLabel && (
+              <Link
+                to={currentSlide.aboutTo || '/about'}
+                className="rounded-full border border-white/80 bg-black/35 px-6 py-2.5 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-neutral-950"
+              >
+                {currentSlide.aboutLabel}
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Slide Dots (Bottom Center) */}
+        <div className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2">
+          {HERO_SLIDES.map((slide, idx) => (
+            <button
+              key={slide.id}
+              type="button"
+              onClick={() => setActiveIndex(idx)}
+              aria-label={`Go to slide ${idx + 1}`}
+              className={`h-2 rounded-full transition-all ${
+                idx === activeIndex ? 'w-6 bg-white' : 'w-2 bg-white/45 hover:bg-white/75'
+              }`}
+            />
+          ))}
+        </div>
+
+        {/* Pause/Play & Prev/Next Controls (Bottom Right like Nike) */}
+        <div className="absolute right-5 bottom-5 z-20 flex items-center gap-2 sm:right-8">
+          <button
+            type="button"
+            onClick={() => setPaused((p) => !p)}
+            aria-label={paused ? 'Play slideshow' : 'Pause slideshow'}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow transition-colors hover:bg-white"
+          >
+            {paused ? (
+              <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            ) : (
+              <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+              </svg>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={goPrev}
+            aria-label="Previous slide"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow transition-colors hover:bg-white"
+          >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            onClick={goNext}
+            aria-label="Next slide"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow transition-colors hover:bg-white"
+          >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
         </div>
       </section>
 
@@ -47,16 +443,21 @@ export default function Home() {
           <>
             {categories.length > 0 && (
               <section className="mb-12">
-                <h2 className="mb-4 text-xl font-semibold">Shop by category</h2>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {categories.map((c) => (
-                    <Link
+                <div className="mb-4 flex items-end justify-between">
+                  <h2 className="text-xl font-semibold">Shop by category</h2>
+                  <Link to="/shop" className="text-sm font-medium text-neutral-500 hover:text-neutral-900">
+                    Browse all &rarr;
+                  </Link>
+                </div>
+
+                <div className="grid auto-rows-[210px] grid-cols-2 gap-4 md:grid-cols-4">
+                  {categories.map((c, idx) => (
+                    <CategoryBentoCard
                       key={c.id}
-                      to={`/shop?category=${c.id}`}
-                      className="rounded border bg-white p-6 text-center font-medium hover:bg-neutral-100"
-                    >
-                      {c.name}
-                    </Link>
+                      category={c}
+                      images={categoryImages[c.id] || []}
+                      spanClass={getBentoTileSpan(idx, categories.length)}
+                    />
                   ))}
                 </div>
               </section>

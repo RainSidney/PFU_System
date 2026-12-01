@@ -109,8 +109,8 @@ export default function Reports() {
             key={r.value}
             type="button"
             onClick={() => setType(r.value)}
-            className={`rounded-lg border p-3 text-left ${
-              type === r.value ? 'border-blue-600 bg-blue-50' : 'bg-white hover:bg-gray-50'
+            className={`rounded-lg border border-black/30 p-3 text-left ${
+              type === r.value ? 'border-[#586FFB] bg-[#586FFB]/10' : 'bg-white hover:bg-gray-50'
             }`}
           >
             <p className="font-semibold">{r.label}</p>
@@ -148,7 +148,7 @@ export default function Reports() {
           type="button"
           onClick={download}
           disabled={downloading || loading || !report || report.total === 0}
-          className="ml-auto rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className="ml-auto rounded bg-[#586FFB] px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
         >
           {downloading ? 'Preparing...' : 'Download CSV'}
         </button>

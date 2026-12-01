@@ -18,7 +18,7 @@ export default function OrderHistory({ orderId, refreshKey }) {
   }, [orderId, refreshKey]);
 
   return (
-    <div className="rounded border p-3">
+    <div className="rounded border border-black/30 p-3">
       <h3 className="mb-2 text-sm font-semibold text-gray-800">History</h3>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
@@ -31,7 +31,7 @@ export default function OrderHistory({ orderId, refreshKey }) {
         <ul className="space-y-2">
           {entries.map((e) => (
             <li key={e.id} className="flex gap-3 text-sm">
-              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-500" />
+              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#586FFB]" />
               <div>
                 <p className="text-gray-800">{e.summary}</p>
                 <p className="text-xs text-gray-500">

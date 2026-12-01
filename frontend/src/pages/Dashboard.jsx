@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import api from '../api/axios';
 import { formatPrice, formatDate, statusStyles, getErrorMessage } from '../utils/format';
+import SummaryCards from '../components/SummaryCards';
 
 const COLORS = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#9ca3af'];
 
@@ -39,15 +40,6 @@ const axisLabel = (group, key) => {
   }
   return new Date(`${key}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 };
-
-function StatCard({ label, value, tone = 'text-gray-900' }) {
-  return (
-    <div className="rounded-lg bg-white p-4 shadow">
-      <p className="text-sm text-gray-500">{label}</p>
-      <p className={`mt-1 text-2xl font-bold ${tone}`}>{value}</p>
-    </div>
-  );
-}
 
 function Toggle({ options, value, onChange }) {
   return (
@@ -111,7 +103,7 @@ export default function Dashboard() {
   if (loading) return <p className="p-6">Loading dashboard...</p>;
   if (error) return <p className="p-6 text-red-600">{error}</p>;
 
-  const { stats, lowStockItems, recentOrders } = data;
+  const { lowStockItems, recentOrders } = data;
   const chartData = (sales?.points || []).map((p) => ({ ...p, label: axisLabel(group, p.key) }));
   const groupHint = GROUPS.find((g) => g.value === group)?.hint;
 
@@ -119,16 +111,7 @@ export default function Dashboard() {
     <div className="p-6">
       <h1 className="mb-6 text-2xl font-bold">Dashboard</h1>
 
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Revenue" value={formatPrice(stats.revenue)} />
-        <StatCard label="Pending orders" value={stats.pendingOrders} tone={stats.pendingOrders > 0 ? 'text-yellow-600' : undefined} />
-        <StatCard label="Low stock variants" value={stats.lowStock} tone={stats.lowStock > 0 ? 'text-yellow-600' : undefined} />
-        <StatCard label="Out of stock variants" value={stats.outOfStock} tone={stats.outOfStock > 0 ? 'text-red-600' : undefined} />
-        <StatCard label="Active products" value={stats.totalProducts} />
-        <StatCard label="Units in stock" value={stats.totalUnits} />
-        <StatCard label="Total orders" value={stats.totalOrders} />
-        <StatCard label="Customers" value={stats.totalCustomers} />
-      </div>
+      <SummaryCards data={data} />
 
       <div className="mb-6 grid gap-6 lg:grid-cols-3">
         {/* Sales line chart */}
@@ -141,7 +124,13 @@ export default function Dashboard() {
                 {sales && ` · ${formatPrice(sales.totals.revenue)} from ${sales.totals.orders} orders`}
               </p>
             </div>
-            <Toggle options={GROUPS} value={group} onChange={setGroup} />
+
+            <Toggle
+              options={GROUPS}
+              value={group}
+              onChange={setGroup}
+              className="border border-black/30"
+            />
           </div>
 
           {salesError ? (
@@ -156,14 +145,21 @@ export default function Dashboard() {
                   formatter={(value, name) => (name === 'revenue' ? [formatPrice(value), 'Revenue'] : [value, 'Orders'])}
                   labelFormatter={(label) => (group === 'week' ? `Week of ${label}` : label)}
                 />
-                <Line type="monotone" dataKey="revenue" stroke="#2563eb" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+                <Line
+                  type="monotone"
+                  dataKey="revenue"
+                  stroke="#586FFB"
+                  strokeWidth={2}
+                  dot={{ r: 3, fill: '#586FFB' }}
+                  activeDot={{ r: 5, fill: '#586FFB' }}
+                />
               </LineChart>
             </ResponsiveContainer>
           )}
         </div>
 
         {/* Best sellers pie chart */}
-        <div className="rounded-lg bg-white p-4 shadow">
+        <div className="rounded-lg border-black/30 bg-white p-4 shadow">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold">Best sellers</h2>
             <Toggle
@@ -179,7 +175,7 @@ export default function Dashboard() {
           <select
             value={range}
             onChange={(e) => setRange(e.target.value)}
-            className="mb-3 w-full rounded border bg-white px-3 py-1.5 text-sm"
+            className="mb-3 w-full rounded border border-black/30 bg-white px-3 py-1.5 text-sm"
             aria-label="Best sellers period"
           >
             {RANGES.map((r) => (

@@ -1,77 +1,372 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+
+const POPULAR_SEARCHES = [
+  'Hoodie',
+  'T-shirt',
+  'Cap',
+  'Carabiner',
+  'Keychains',
+  'Everyday essentials',
+  'New arrivals',
+];
+
+const QUICK_CATEGORIES = ['Cap', 'Carabiner', 'Hoodie', 'Keychains', 'T-shirt'];
 
 export default function Layout() {
   const { customer, logout } = useAuth();
   const { count } = useCart();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+
   const [term, setTerm] = useState('');
+  const [scrolled, setScrolled] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const searchContainerRef = useRef(null);
+  const searchInputRef = useRef(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    setSearchOpen(false);
   }, [pathname]);
 
-  const search = (e) => {
-    e.preventDefault();
-    navigate(term.trim() ? `/shop?search=${encodeURIComponent(term.trim())}` : '/shop');
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Close on Escape or outside click
+  useEffect(() => {
+    if (!searchOpen) return;
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setSearchOpen(false);
+        searchInputRef.current?.blur();
+      }
+    };
+    const onMouseDown = (e) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target)) {
+        setSearchOpen(false);
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [searchOpen]);
+
+  const closeSearch = () => {
+    setSearchOpen(false);
+    searchInputRef.current?.blur();
   };
 
-  const navClass = ({ isActive }) => (isActive ? 'font-semibold' : 'text-neutral-600 hover:text-neutral-900');
+  const goToSearch = (queryText) => {
+    const cleaned = queryText.trim();
+    closeSearch();
+    navigate(cleaned ? `/shop?search=${encodeURIComponent(cleaned)}` : '/shop');
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    goToSearch(term);
+  };
+
+  const navClass = ({ isActive }) =>
+    `relative py-1 text-sm font-medium transition-colors duration-200 after:absolute after:bottom-0 after:left-0 after:h-[1.5px] after:w-full after:origin-left after:bg-neutral-900 after:transition-transform after:duration-200 ${
+      isActive
+        ? 'text-neutral-900 after:scale-x-100'
+        : 'text-neutral-600 after:scale-x-0 hover:text-neutral-900 hover:after:scale-x-100'
+    }`;
+
+  const matchingSuggestions = term.trim()
+    ? POPULAR_SEARCHES.filter((item) => item.toLowerCase().includes(term.trim().toLowerCase()))
+    : [];
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 border-b bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link to="/" className="text-xl font-bold tracking-tight">
-            PFU
-          </Link>
-
-          <nav className="flex gap-4 text-sm">
-            <NavLink to="/shop" className={navClass}>
-              Shop
-            </NavLink>
-            <NavLink to="/about" className={navClass}>
-              About
-            </NavLink>
-            <NavLink to="/contact" className={navClass}>
-              Contact
-            </NavLink>
-          </nav>
-
-          <form onSubmit={search} className="ml-auto hidden sm:block">
-            <input
-              value={term}
-              onChange={(e) => setTerm(e.target.value)}
-              placeholder="Search products"
-              aria-label="Search products"
-              className="w-48 rounded border border-neutral-300 px-3 py-1.5 text-sm"
-            />
-          </form>
-
-          <div className="ml-auto flex items-center gap-4 text-sm sm:ml-0">
-            {customer ? (
-              <>
-                <Link to="/account" className="hover:underline">
-                  {customer.first_name}
-                </Link>
-                <button onClick={logout} className="text-neutral-500 hover:text-neutral-900">
-                  Log out
-                </button>
-              </>
-            ) : (
-              <Link to="/login" className="hover:underline">
-                Log in
-              </Link>
-            )}
-            <Link to="/cart" className="rounded bg-neutral-900 px-3 py-1.5 text-white">
-              Cart ({count})
+      <header
+        ref={searchContainerRef}
+        className={`sticky top-0 z-40 border-b transition-all duration-300 ${
+          scrolled || searchOpen
+            ? 'border-neutral-200/90 bg-white/75 shadow-sm backdrop-blur-md'
+            : 'border-neutral-200 bg-white'
+        }`}
+      >
+        <div className="flex w-full items-center justify-between gap-4 px-5 py-3 sm:px-8 lg:px-12">
+          {/* Left: Brand Logo + Primary Links (smoothly collapses slightly when search expands) */}
+          <div className="flex items-center gap-8 lg:gap-10">
+            <Link to="/" className="shrink-0">
+              <img
+                src="/images/pfulogo.png"
+                alt="PFU Clothing Line"
+                className="h-10 w-auto object-contain"
+              />
             </Link>
+
+            <nav
+              className={`hidden items-center gap-6 transition-all duration-300 ease-out md:flex lg:gap-8 ${
+                searchOpen
+                  ? 'pointer-events-none max-w-0 -translate-x-2 overflow-hidden opacity-0'
+                  : 'max-w-md translate-x-0 opacity-100'
+              }`}
+            >
+              <NavLink to="/shop" className={navClass}>
+                Shop
+              </NavLink>
+              <NavLink to="/about" className={navClass}>
+                About
+              </NavLink>
+              <NavLink to="/contact" className={navClass}>
+                Contact
+              </NavLink>
+            </nav>
+          </div>
+
+          {/* Center / Right: Single Expanding Search Bar + Cancel + Account + Bag */}
+          <div className="flex flex-1 items-center justify-end gap-3 sm:gap-5">
+            <form
+              onSubmit={handleSubmit}
+              className={`flex items-center transition-all duration-300 ease-out ${
+                searchOpen ? 'w-full max-w-2xl' : 'w-44 sm:w-56 lg:w-64'
+              }`}
+            >
+              <div className="relative flex-1">
+                <svg
+                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400 transition-colors duration-200"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z"
+                  />
+                </svg>
+
+                <input
+                  ref={searchInputRef}
+                  value={term}
+                  onFocus={() => setSearchOpen(true)}
+                  onChange={(e) => {
+                    setTerm(e.target.value);
+                    if (!searchOpen) setSearchOpen(true);
+                  }}
+                  placeholder={searchOpen ? 'Search products, categories...' : 'Search products'}
+                  aria-label="Search products"
+                  className={`w-full py-1.5 pr-12 pl-10 text-sm text-neutral-900 placeholder:text-neutral-500 transition-all duration-300 ease-out focus:outline-none ${
+                    searchOpen
+                      ? 'rounded-full border border-neutral-300 bg-neutral-100/90 py-2 shadow-inner focus:border-neutral-900 focus:bg-white'
+                      : 'rounded-[4px] border border-neutral-300/90 bg-neutral-100/70 hover:bg-neutral-100'
+                  }`}
+                />
+
+                {term && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTerm('');
+                      searchInputRef.current?.focus();
+                    }}
+                    aria-label="Clear search"
+                    className="absolute top-1/2 right-3.5 -translate-y-1/2 text-xs font-medium text-neutral-400 transition-colors hover:text-neutral-900"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              {/* Smoothly revealed Cancel button beside the expanded search bar */}
+              <div
+                className={`overflow-hidden transition-all duration-300 ease-out ${
+                  searchOpen ? 'ml-3 max-w-20 opacity-100' : 'ml-0 max-w-0 opacity-0'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={closeSearch}
+                  className="whitespace-nowrap text-sm font-medium text-neutral-600 transition-colors hover:text-neutral-950"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+
+            {/* Account & Bag Actions */}
+            <div className="flex shrink-0 items-center gap-3 sm:gap-5">
+              {customer ? (
+                <div className="flex items-center gap-3 text-sm">
+                  <Link
+                    to="/account"
+                    className="inline-flex items-center gap-1.5 font-medium text-neutral-700 transition-colors hover:text-neutral-900"
+                  >
+                    <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"
+                      />
+                    </svg>
+                    <span className="hidden sm:inline">{customer.first_name}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={logout}
+                    title="Log out"
+                    aria-label="Log out"
+                    className="inline-flex items-center gap-1 text-neutral-500 transition-colors hover:text-neutral-900"
+                  >
+                    <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"
+                      />
+                    </svg>
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-neutral-700 transition-colors hover:text-neutral-900"
+                >
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"
+                    />
+                  </svg>
+                  <span className="hidden sm:inline">Log in</span>
+                </Link>
+              )}
+
+              <Link
+                to="/cart"
+                className="inline-flex items-center gap-2 rounded-[4px] bg-neutral-900 px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-neutral-800"
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007z"
+                  />
+                </svg>
+                <span>Bag</span>
+                <span className="rounded-[3px] bg-white/15 px-1.5 py-0.5 text-xs font-semibold tabular-nums">
+                  {count}
+                </span>
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Sleek Animated Suggestions Drawer (Popular Searches & Categories) */}
+        <div
+          className={`grid transition-all duration-300 ease-out ${
+            searchOpen
+              ? 'grid-rows-[1fr] border-t border-neutral-200/80 opacity-100'
+              : 'pointer-events-none grid-rows-[0fr] border-t border-transparent opacity-0'
+          }`}
+        >
+          <div className="overflow-hidden">
+            <div className="bg-white/100 px-5 pt-5 pb-7 shadow-lg backdrop-blur-md sm:px-8 lg:px-12">
+              <div className="mx-auto max-w-5xl">
+                {/* Live Query Matches when typing */}
+                {term.trim() && (
+                  <div className="mb-6">
+                    <p className="mb-2.5 text-xs font-medium text-neutral-500">
+                      Search for &ldquo;{term.trim()}&rdquo;
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => goToSearch(term)}
+                        className="rounded-full bg-neutral-900 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-neutral-800"
+                      >
+                        View all results for &ldquo;{term.trim()}&rdquo;
+                      </button>
+                      {matchingSuggestions.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => {
+                            setTerm(item);
+                            goToSearch(item);
+                          }}
+                          className="rounded-full border border-neutral-200 bg-neutral-100/80 px-4 py-1.5 text-sm font-medium text-neutral-800 transition-colors hover:bg-neutral-200/80"
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Popular Search Terms */}
+                <div className="mb-6">
+                  <p className="mb-3 text-xs font-medium text-neutral-500">Popular Search Terms</p>
+                  <div className="flex flex-wrap gap-2">
+                    {POPULAR_SEARCHES.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => {
+                          setTerm(item);
+                          goToSearch(item);
+                        }}
+                        className="rounded-full border border-neutral-200/90 bg-neutral-100/80 px-4 py-1.5 text-sm font-medium text-neutral-800 transition-colors hover:bg-neutral-200/80"
+                      >
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Categories */}
+                <div>
+                  <p className="mb-3 text-xs font-medium text-neutral-500">Categories</p>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
+                    {QUICK_CATEGORIES.map((category) => (
+                      <button
+                        key={category}
+                        type="button"
+                        onClick={() => {
+                          closeSearch();
+                          navigate(`/shop?category=${encodeURIComponent(category)}`);
+                        }}
+                        className="flex items-center justify-between rounded-[4px] border border-neutral-200 px-3.5 py-2 text-left text-sm font-medium text-neutral-800 transition-colors hover:border-neutral-900 hover:bg-neutral-50"
+                      >
+                        <span>{category}</span>
+                        <span className="text-neutral-400">→</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </header>
+
+      {/* Smoothly Fading Backdrop Overlay */}
+      <div
+        onClick={closeSearch}
+        aria-hidden="true"
+        className={`fixed inset-0 z-30 bg-black/30 backdrop-blur-[1px] transition-opacity duration-300 ${
+          searchOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+      />
 
       <main className="flex-1">
         <Outlet />
@@ -81,7 +376,7 @@ export default function Layout() {
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 text-sm text-neutral-600 sm:grid-cols-3">
           <div>
             <p className="mb-2 font-semibold text-neutral-900">PFU Clothing Line</p>
-            <p>Everyday clothing, made simple.</p>
+            <p>Do you believe in divine intervention?</p>
           </div>
           <div className="space-y-1">
             <p className="mb-2 font-semibold text-neutral-900">Help</p>

@@ -84,7 +84,7 @@ export default function Products(){
                         setEditing(null);
                         setModalOpen(true);
                     }}
-                    className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                    className="rounded bg-[#586FFB] px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
                 >
                     + Add Product
                 </button>
@@ -115,7 +115,7 @@ export default function Products(){
                                                 src={p.image_url}
                                                 alt={p.product_name}
                                                 loading="lazy"
-                                                className="h-12 w-12 rounded border object-cover"
+                                                className="h-12 w-12 rounded border border-black/30 object-cover"
                                             />
                                         ) : (
                                             <div className="flex h-12 w-12 items-center justify-center rounded border bg-gray-100 text-[10px] text-gray-400">

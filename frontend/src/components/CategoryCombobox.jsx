@@ -1,17 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import api from '../api/axios';
 
 const label = (c) => c.name ?? c.category_name ?? '';
 
-// A text box that is also a dropdown. Type to search; if the category does not exist,
-// "Create ..." appears and adds it for everyone.
-//
-//   categories   the list you already load for the product form
-//   value        the selected category id ('' for none)
-//   onChange(id) called with the new id (or '' when the text no longer matches)
-//   onCreated(c) optional: called with { id, name, category_name } after a new category is created
-export default function CategoryCombobox({ categories, value, onChange, onCreated }) {
-  const selected = categories.find((c) => String(c.id) === String(value));
+export default function CategoryCombobox({ categories = [], value, onChange, onCreated }) {
+  const [extraCategories, setExtraCategories] = useState([]);
+
+  // Merge prop categories with any newly created ones so it shows immediately
+  const allCategories = useMemo(() => {
+    const map = new Map();
+    for (const c of categories) {
+      if (c?.id != null) map.set(String(c.id), c);
+    }
+    for (const c of extraCategories) {
+      if (c?.id != null && !map.has(String(c.id))) {
+        map.set(String(c.id), c);
+      }
+    }
+    return Array.from(map.values());
+  }, [categories, extraCategories]);
+
+  const selected = allCategories.find((c) => String(c.id) === String(value));
 
   const [text, setText] = useState(selected ? label(selected) : '');
   const [open, setOpen] = useState(false);
@@ -19,11 +28,16 @@ export default function CategoryCombobox({ categories, value, onChange, onCreate
   const [error, setError] = useState('');
   const wrapRef = useRef(null);
 
-  // When the selection changes from outside (opening a product to edit), show its name
+  // Sync input label when an existing product is loaded or selection changes externally
   useEffect(() => {
-    setText(selected ? label(selected) : '');
+    if (selected) {
+      setText(label(selected));
+    } else if (!value) {
+      // Only clear if nothing is selected and user isn't actively typing a new name
+      setText((prev) => (open ? prev : ''));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, categories.length]);
+  }, [value, allCategories.length]);
 
   // Close the list when clicking elsewhere
   useEffect(() => {
@@ -35,8 +49,8 @@ export default function CategoryCombobox({ categories, value, onChange, onCreate
   }, []);
 
   const typed = text.trim();
-  const options = categories.filter((c) => label(c).toLowerCase().includes(typed.toLowerCase()));
-  const exact = categories.find((c) => label(c).toLowerCase() === typed.toLowerCase());
+  const options = allCategories.filter((c) => label(c).toLowerCase().includes(typed.toLowerCase()));
+  const exact = allCategories.find((c) => label(c).toLowerCase() === typed.toLowerCase());
 
   const pick = (c) => {
     onChange(c.id);
@@ -51,11 +65,23 @@ export default function CategoryCombobox({ categories, value, onChange, onCreate
     setError('');
     try {
       const res = await api.post('/categories', { name: typed });
-      const created = { id: res.data.id, name: res.data.name, category_name: res.data.name };
-      if (!res.data.existing && onCreated) onCreated(created);
+      const payload = res.data?.category ?? res.data?.data ?? res.data ?? {};
+      const resolvedName = payload.name ?? payload.category_name ?? typed;
+      const created = {
+        id: payload.id,
+        name: resolvedName,
+        category_name: resolvedName,
+      };
+
+      setExtraCategories((prev) => [...prev, created]);
+      if (!payload.existing && onCreated) onCreated(created);
       pick(created);
     } catch (err) {
-      setError(err.response?.data?.errors?.[0]?.message || err.response?.data?.message || 'Could not add the category');
+      setError(
+        err.response?.data?.errors?.[0]?.message ||
+          err.response?.data?.message ||
+          'Could not add the category'
+      );
     } finally {
       setBusy(false);
     }
@@ -66,14 +92,13 @@ export default function CategoryCombobox({ categories, value, onChange, onCreate
     setText(next);
     setOpen(true);
     setError('');
-    // Editing the text un-selects the old category until a new one is picked
     if (selected && next !== label(selected)) onChange('');
   };
 
   const handleKey = (e) => {
     if (e.key === 'Escape') return setOpen(false);
     if (e.key !== 'Enter') return;
-    e.preventDefault(); // never submit the product form from here
+    e.preventDefault();
     if (exact) pick(exact);
     else if (options.length === 1) pick(options[0]);
     else if (options.length === 0 && typed) create();
@@ -88,7 +113,7 @@ export default function CategoryCombobox({ categories, value, onChange, onCreate
         onKeyDown={handleKey}
         placeholder="Type to search or add a category"
         autoComplete="off"
-        className="w-full rounded border p-2"
+        className="w-full rounded border border-black/30 p-2"
       />
 
       {open && (
@@ -111,14 +136,16 @@ export default function CategoryCombobox({ categories, value, onChange, onCreate
                 type="button"
                 onClick={create}
                 disabled={busy}
-                className="block w-full border-t px-3 py-2 text-left text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                className="block w-full border-t px-3 py-2 text-left text-sm font-medium text-[#586FFB] hover:bg-[#586FFB]/10 disabled:opacity-50"
               >
                 {busy ? 'Adding...' : `+ Create "${typed}"`}
               </button>
             </li>
           )}
 
-          {options.length === 0 && !typed && <li className="px-3 py-2 text-sm text-gray-500">No categories yet</li>}
+          {options.length === 0 && !typed && (
+            <li className="px-3 py-2 text-sm text-gray-500">No categories yet</li>
+          )}
         </ul>
       )}
 

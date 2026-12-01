@@ -95,13 +95,13 @@ export default function Settings() {
               value={names.first_name}
               onChange={(e) => setNames({ ...names, first_name: e.target.value })}
               placeholder="First name"
-              className={inputClass}
+              className={`${inputClass} border-black/30`}
             />
             <input
               value={names.last_name}
               onChange={(e) => setNames({ ...names, last_name: e.target.value })}
               placeholder="Last name"
-              className={inputClass}
+              className={`${inputClass} border-black/30`}
             />
           </div>
 
@@ -128,21 +128,21 @@ export default function Settings() {
             value={pw.current_password}
             onChange={(e) => setPw({ ...pw, current_password: e.target.value })}
             placeholder="Current password"
-            className={`${inputClass} mb-3`}
+            className={`${inputClass} mb-3 border-black/30`}
           />
           <input
             type="password"
             value={pw.new_password}
             onChange={(e) => setPw({ ...pw, new_password: e.target.value })}
             placeholder="New password (min 8 characters)"
-            className={`${inputClass} mb-3`}
+            className={`${inputClass} mb-3 border-black/30`}
           />
           <input
             type="password"
             value={pw.confirm}
             onChange={(e) => setPw({ ...pw, confirm: e.target.value })}
             placeholder="Confirm new password"
-            className={`${inputClass} mb-4`}
+            className={`${inputClass} mb-4 border-black/30`}
           />
 
           <button type="submit" className="rounded bg-[#586FFB] px-4 py-2 text-white">

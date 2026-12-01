@@ -5,55 +5,144 @@ const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 // ---------- GET /api/dashboard : cards and lists ----------
+const daysAgo = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return d;
+};
+
 export const getDashboard = async (req, res) => {
   try {
-    const [[[productRow]], [[stockRow]], [[orderRow]], [[customerRow]], [lowStockItems], [recentOrders]] =
-      await Promise.all([
-        db.query('SELECT COUNT(*) AS total FROM products WHERE is_active = 1'),
-        db.query(
-          `SELECT COALESCE(SUM(v.stock), 0) AS total_units,
-                  COALESCE(SUM(v.stock > 0 AND v.stock <= v.low_stock_threshold), 0) AS low_stock,
-                  COALESCE(SUM(v.stock = 0), 0) AS out_of_stock
-           FROM product_variants v
-           JOIN products p ON p.id = v.product_id
-           WHERE p.is_active = 1`
-        ),
-        db.query(
-          `SELECT COUNT(*) AS total,
-                  COALESCE(SUM(o.status = 'pending'), 0) AS pending,
-                  COALESCE(SUM(CASE WHEN ${REVENUE_FILTER} THEN o.total_amount ELSE 0 END), 0) AS revenue
-           FROM orders o`
-        ),
-        db.query('SELECT COUNT(*) AS total FROM customers'),
-        db.query(
-          `SELECT v.id, p.product_name, v.sku, v.size, v.color, v.stock, v.low_stock_threshold
-           FROM product_variants v
-           JOIN products p ON p.id = v.product_id
-           WHERE p.is_active = 1 AND v.stock <= v.low_stock_threshold
-           ORDER BY v.stock ASC, p.product_name
-           LIMIT 8`
-        ),
-        db.query(
-          `SELECT o.id, o.order_number, o.status, o.total_amount, o.created_at,
-                  CONCAT(c.first_name, ' ', c.last_name) AS customer_name
-           FROM orders o
-           JOIN customers c ON c.id = o.customers_id
-           ORDER BY o.created_at DESC
-           LIMIT 5`
-        ),
-      ]);
+    // "Last 30 days" = today and the 29 days before it. "Previous 30 days" = the 30 days before that.
+    const since30 = `${ymd(daysAgo(29))} 00:00:00`;
+    const since60 = `${ymd(daysAgo(59))} 00:00:00`;
+
+    const [
+      [[productRow]],
+      [[stockRow]],
+      [[orderRow]],
+      [[customerRow]],
+      [[revenueRow]],
+      [[orderTrendRow]],
+      [[newCustomerRow]],
+      [[soldRow]],
+      [[latestPending]],
+      [[lowestLow]],
+      [[firstOut]],
+      [lowStockItems],
+      [recentOrders],
+    ] = await Promise.all([
+      db.query(
+        `SELECT COALESCE(SUM(is_active = 1), 0) AS active, COALESCE(SUM(is_active = 0), 0) AS inactive
+         FROM products`
+      ),
+      db.query(
+        `SELECT COALESCE(SUM(v.stock), 0) AS total_units,
+                COALESCE(SUM(v.stock > 0 AND v.stock <= v.low_stock_threshold), 0) AS low_stock,
+                COALESCE(SUM(v.stock = 0), 0) AS out_of_stock
+         FROM product_variants v
+         JOIN products p ON p.id = v.product_id
+         WHERE p.is_active = 1`
+      ),
+      db.query(
+        `SELECT COUNT(*) AS total,
+                COALESCE(SUM(o.status = 'pending'), 0) AS pending,
+                COALESCE(SUM(CASE WHEN ${REVENUE_FILTER} THEN o.total_amount ELSE 0 END), 0) AS revenue
+         FROM orders o`
+      ),
+      db.query('SELECT COUNT(*) AS total FROM customers'),
+
+      // revenue: last 30 days vs the 30 days before
+      db.query(
+        `SELECT COALESCE(SUM(CASE WHEN ${REVENUE_DATE} >= ? THEN o.total_amount END), 0) AS current_30,
+                COALESCE(SUM(CASE WHEN ${REVENUE_DATE} >= ? AND ${REVENUE_DATE} < ? THEN o.total_amount END), 0) AS previous_30
+         FROM orders o
+         WHERE ${REVENUE_FILTER}`,
+        [since30, since60, since30]
+      ),
+      // orders placed: last 30 days vs the 30 days before
+      db.query(
+        `SELECT COALESCE(SUM(o.created_at >= ?), 0) AS current_30,
+                COALESCE(SUM(o.created_at >= ? AND o.created_at < ?), 0) AS previous_30
+         FROM orders o
+         WHERE o.created_at >= ?`,
+        [since30, since60, since30, since60]
+      ),
+      db.query('SELECT COUNT(*) AS total FROM customers WHERE created_at >= ?', [since30]),
+      // units sold in the last 30 days (used to judge how long the stock will last)
+      db.query(
+        `SELECT COALESCE(SUM(oi.quantity), 0) AS units
+         FROM order_items oi
+         JOIN orders o ON o.id = oi.order_id
+         WHERE o.status <> 'cancelled' AND o.created_at >= ?`,
+        [since30]
+      ),
+
+      db.query(
+        `SELECT o.id, o.order_number, o.created_at,
+                CONCAT(c.first_name, ' ', c.last_name) AS customer_name
+         FROM orders o
+         JOIN customers c ON c.id = o.customers_id
+         WHERE o.status = 'pending'
+         ORDER BY o.created_at DESC
+         LIMIT 1`
+      ),
+      db.query(
+        `SELECT p.product_name, v.size, v.color, v.stock
+         FROM product_variants v
+         JOIN products p ON p.id = v.product_id
+         WHERE p.is_active = 1 AND v.stock > 0 AND v.stock <= v.low_stock_threshold
+         ORDER BY v.stock ASC, p.product_name
+         LIMIT 1`
+      ),
+      db.query(
+        `SELECT p.product_name, v.size, v.color
+         FROM product_variants v
+         JOIN products p ON p.id = v.product_id
+         WHERE p.is_active = 1 AND v.stock = 0
+         ORDER BY p.product_name, v.size, v.color
+         LIMIT 1`
+      ),
+
+      db.query(
+        `SELECT v.id, p.product_name, v.sku, v.size, v.color, v.stock, v.low_stock_threshold
+         FROM product_variants v
+         JOIN products p ON p.id = v.product_id
+         WHERE p.is_active = 1 AND v.stock <= v.low_stock_threshold
+         ORDER BY v.stock ASC, p.product_name
+         LIMIT 8`
+      ),
+      db.query(
+        `SELECT o.id, o.order_number, o.status, o.total_amount, o.created_at,
+                CONCAT(c.first_name, ' ', c.last_name) AS customer_name
+         FROM orders o
+         JOIN customers c ON c.id = o.customers_id
+         ORDER BY o.created_at DESC
+         LIMIT 5`
+      ),
+    ]);
 
     res.json({
       stats: {
-        totalProducts: Number(productRow.total),
+        totalProducts: Number(productRow.active), // active products (same key as before)
+        inactiveProducts: Number(productRow.inactive),
         totalUnits: Number(stockRow.total_units),
         lowStock: Number(stockRow.low_stock),
         outOfStock: Number(stockRow.out_of_stock),
         totalOrders: Number(orderRow.total),
         pendingOrders: Number(orderRow.pending),
-        revenue: Number(orderRow.revenue),
+        revenue: Number(orderRow.revenue), // all time
         totalCustomers: Number(customerRow.total),
       },
+      trends: {
+        revenue: { current: Number(revenueRow.current_30), previous: Number(revenueRow.previous_30) },
+        orders: { current: Number(orderTrendRow.current_30), previous: Number(orderTrendRow.previous_30) },
+        newCustomers: Number(newCustomerRow.total),
+        unitsSold30: Number(soldRow.units),
+      },
+      latestPending: latestPending ?? null,
+      lowestLow: lowestLow ?? null,
+      firstOut: firstOut ?? null,
       lowStockItems,
       recentOrders,
     });

@@ -66,8 +66,8 @@ function StaffModal({ staff, onClose, onSaved }) {
         {error && <p className="mb-4 rounded bg-red-100 p-2 text-sm text-red-700">{error}</p>}
 
         <div className="mb-3 grid grid-cols-2 gap-3">
-          <input name="first_name" value={form.first_name} onChange={handleChange} placeholder="First name" className={inputClass} />
-          <input name="last_name" value={form.last_name} onChange={handleChange} placeholder="Last name" className={inputClass} />
+          <input name="first_name" value={form.first_name} onChange={handleChange} placeholder="First name" className={`${inputClass} border-black/30`} />
+          <input name="last_name" value={form.last_name} onChange={handleChange} placeholder="Last name" className={`${inputClass} border-black/30`} />
         </div>
 
         <input
@@ -77,7 +77,7 @@ function StaffModal({ staff, onClose, onSaved }) {
           onChange={handleChange}
           placeholder="Email"
           disabled={editing}
-          className={`${inputClass} mb-3 disabled:bg-gray-100`}
+          className={`${inputClass} mb-3 disabled:bg-gray-100 border-black/30`}
         />
 
         {!editing && (
@@ -87,12 +87,12 @@ function StaffModal({ staff, onClose, onSaved }) {
             value={form.password}
             onChange={handleChange}
             placeholder="Password (min 8 characters)"
-            className={`${inputClass} mb-3`}
+            className={`${inputClass} mb-3 border-black/30`}
           />
         )}
 
         <label className="mb-1 block text-sm text-gray-600">Role</label>
-        <select name="role" value={form.role} onChange={handleChange} className={`${inputClass} mb-3`}>
+        <select name="role" value={form.role} onChange={handleChange} className={`${inputClass} mb-3 border-black/30`}>
           <option value="staff">Staff</option>
           <option value="admin">Admin</option>
         </select>
@@ -105,10 +105,10 @@ function StaffModal({ staff, onClose, onSaved }) {
         )}
 
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded border px-4 py-2">
+          <button type="button" onClick={onClose} className="rounded border border-black/30 px-4 py-2">
             Cancel
           </button>
-          <button type="submit" disabled={saving} className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50">
+          <button type="submit" disabled={saving} className="rounded bg-[#586FFB] px-4 py-2 text-white disabled:opacity-50">
             {saving ? 'Saving...' : 'Save'}
           </button>
         </div>
@@ -212,7 +212,7 @@ export default function StaffTab() {
           ]}
         />
         <div className="ml-auto flex items-end">
-          <button onClick={() => setModal('new')} className="rounded bg-blue-600 px-4 py-2 text-white">
+          <button onClick={() => setModal('new')} className="rounded bg-[#586FFB] px-4 py-2 text-white">
             +Add Staff
           </button>
         </div>
@@ -257,12 +257,39 @@ export default function StaffTab() {
                 </td>
                 <td className="p-3">{formatDateTime(s.last_login_at)}</td>
                 <td className="p-3">
-                  <button onClick={() => setModal(s)} className="mr-3 text-blue-600">
-                    Edit
-                  </button>
-                  <button onClick={() => resetPassword(s)} className="text-gray-600">
-                    Reset password
-                  </button>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setModal(s)}
+                      title="Edit staff"
+                      aria-label="Edit staff"
+                      className="rounded border border-gray-200 p-1.5 text-[#586FFB] transition-colors hover:bg-[#586FFB]/10"
+                    >
+                      <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                        />
+                      </svg>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => resetPassword(s)}
+                      title="Reset password"
+                      aria-label="Reset password"
+                      className="rounded border border-gray-200 p-1.5 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                    >
+                      <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"
+                        />
+                      </svg>
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}

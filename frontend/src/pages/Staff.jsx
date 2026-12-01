@@ -8,7 +8,7 @@ export default function Staff() {
   const tabClass = (name) =>
     `-mb-px border-b-2 px-4 py-2 ${
       tab === name
-        ? 'border-blue-600 font-medium text-blue-600'
+        ? 'border-[#586FFB] font-medium text-[#586FFB]'
         : 'border-transparent text-gray-500 hover:text-gray-700'
     }`;
 

@@ -74,7 +74,7 @@ export default function Login() {
                         )}
 
                         {showResetInfo && (
-                            <div className="mb-4 rounded border border-blue-200 bg-blue-50 p-2.5 text-xs text-blue-800">
+                            <div className="mb-4 rounded border border-blue-200 bg-blue-50 p-2.5 text-xs text-[#586FFB]">
                                 Contact your system administrator to reset your staff/admin password.
                             </div>
                         )}
@@ -195,7 +195,7 @@ export default function Login() {
                                     type="checkbox"
                                     checked={keepSignedIn}
                                     onChange={(e) => setKeepSignedIn(e.target.checked)}
-                                    className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                    className="h-4 w-4 rounded border-gray-300 text-[#586FFB] focus:ring-[#586FFB]"
                                 />
                                 <span>Keep me signed in</span>
                             </label>
