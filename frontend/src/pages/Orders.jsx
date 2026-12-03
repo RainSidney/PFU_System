@@ -4,7 +4,7 @@ import { formatPrice, statusStyles } from '../utils/format';
 import OrderDetailModal from '../components/OrderDetailModal';
 import { FilterBar, SearchField, SelectField, DateField } from '../components/filters';
 
-const STATUSES = ['pending', 'paid', 'packed', 'shipped', 'completed', 'cancelled'];
+const STATUSES = ['pending', 'confirmed', 'packed', 'shipped', 'completed', 'cancelled'];
 
 const METHOD_LABEL = {
     cod: 'Cash on delivery',
@@ -19,6 +19,14 @@ const PAYMENT_LABEL = {
     paid: 'Paid',
     failed: 'Failed',
     refunded: 'Refunded',
+};
+
+const PAYMENT_TEXT = {
+    unpaid: 'text-amber-700',
+    awaiting_verification: 'text-blue-700',
+    paid: 'text-green-700',
+    failed: 'text-red-700',
+    refunded: 'text-gray-500',
 };
 
 const defaultFilters = {
@@ -174,7 +182,7 @@ export default function Orders() {
                                     <td className="p-3">{formatPrice(o.total_amount)}</td>
                                     <td className="p-3">
                                         <span className="block">{METHOD_LABEL[o.payment_method] || o.payment_method}</span>
-                                        <span className="text-xs text-gray-500">
+                                        <span className={`text-xs ${PAYMENT_TEXT[o.payment_status] || 'text-gray-500'}`}>
                                             {PAYMENT_LABEL[o.payment_status] || o.payment_status}
                                         </span>
                                     </td>

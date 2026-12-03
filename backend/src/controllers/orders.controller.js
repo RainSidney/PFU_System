@@ -1,15 +1,17 @@
 import { db } from '../config/db.js';
 
+// The fulfilment steps. Money is tracked separately in payment_status (see updateOrderPayment).
 const TRANSITIONS = {
-  pending:   ['paid', 'cancelled'],
-  paid:      ['packed', 'cancelled'],
+  pending:   ['confirmed', 'cancelled'],
+  confirmed: ['packed', 'cancelled'],
   packed:    ['shipped', 'cancelled'],
-  shipped:   ['completed'],
+  shipped:   ['completed', 'cancelled'], // a refused or failed delivery is cancelled and the stock goes back
   completed: [],
   cancelled: [],
 };
 
-const HOLDS_STOCK = ['pending', 'paid', 'packed', 'shipped', 'completed'];
+// Stock is taken when the customer places the order, so every status except cancelled holds it.
+const HOLDS_STOCK = ['pending', 'confirmed', 'packed', 'shipped', 'completed'];
 
 export const getOrders = async (req, res) => {
     try {
@@ -50,9 +52,11 @@ export const getOrdersByID = async (req, res) => {
             SELECT o.*,
                 CONCAT(c.first_name, ' ', c.last_name) AS customer_name,
                 c.email AS customer_email,
-                c.phone AS customer_phone
+                c.phone AS customer_phone,
+                CONCAT_WS(' ', pb.first_name, pb.last_name) AS paid_by_name
             FROM orders o
             JOIN customers c ON c.id = o.customers_id
+            LEFT JOIN users pb ON pb.id = o.paid_by
             WHERE o.id = ?
         `, [id]);
 
@@ -86,13 +90,13 @@ export const updateOrderStatus = async (req, res) => {
     await conn.beginTransaction();
 
     const [orders] = await conn.query(
-      'SELECT status FROM orders WHERE id = ? FOR UPDATE', [orderId]
+      'SELECT status, payment_method, payment_status FROM orders WHERE id = ? FOR UPDATE', [orderId]
     );
     if (orders.length === 0) {
       await conn.rollback();
       return res.status(404).json({ message: 'Order not found' });
     }
-    const oldStatus = orders[0].status;
+    const { status: oldStatus, payment_method, payment_status } = orders[0];
 
     if (!TRANSITIONS[oldStatus]?.includes(newStatus)) {
         await conn.rollback();
@@ -101,54 +105,124 @@ export const updateOrderStatus = async (req, res) => {
         });
     }
 
-    const deduct = !HOLDS_STOCK.includes(oldStatus) && HOLDS_STOCK.includes(newStatus);
+    // Transfer and e-wallet orders must have their payment checked before they are confirmed.
+    // Cash on delivery can be confirmed straight away: the cash comes later.
+    if (newStatus === 'confirmed' && payment_method !== 'cod' && payment_status !== 'paid') {
+      await conn.rollback();
+      return res.status(409).json({
+        message: 'Verify the payment first: click "Mark payment received", then confirm the order.',
+      });
+    }
+
+    // Cancelling gives the stock back (it was taken when the order was placed)
     const restore = HOLDS_STOCK.includes(oldStatus) && newStatus === 'cancelled';
 
-    if (deduct || restore) {
+    if (restore) {
       const [items] = await conn.query(`
-        SELECT oi.variant_id, oi.quantity, v.sku
+        SELECT oi.variant_id, oi.quantity
         FROM order_items oi
-        JOIN product_variants v ON v.id = oi.variant_id
-        WHERE oi.order_id = ?`, [orderId]
+        WHERE oi.order_id = ?
+        ORDER BY oi.variant_id`, [orderId]
       );
 
-        for (const item of items) {
-            if (deduct) {
-                const [result] = await conn.query(
-                'UPDATE product_variants SET stock = stock - ? WHERE id = ? AND stock >= ?',
-                [item.quantity, item.variant_id, item.quantity]
-                );
+      for (const item of items) {
+        await conn.query(
+          'UPDATE product_variants SET stock = stock + ? WHERE id = ?',
+          [item.quantity, item.variant_id]
+        );
+      }
 
-                if (result.affectedRows === 0) {
-                await conn.rollback();
-                return res.status(409).json({
-                    message: `Not enough stock for SKU ${item.sku}`,
-                });
-                }
-            } else if (restore) {
-                await conn.query(
-                'UPDATE product_variants SET stock = stock + ? WHERE id = ?',
-                [item.quantity, item.variant_id]
-                );
-            }
-        }
+      if (items.length > 0) {
+        await conn.query(
+          'INSERT INTO stock_movements (variant_id, change_qty, reason, order_id, user_id) VALUES ?',
+          [items.map((i) => [i.variant_id, i.quantity, 'order_cancelled', orderId, req.user.id])]
+        );
+      }
     }
 
     await conn.query(
       `UPDATE orders
        SET status = ?, handled_by = ?,
-           payment_status = CASE
-             WHEN (? = 'paid' AND payment_method <> 'cod') OR (? = 'completed' AND payment_method = 'cod')
-             THEN 'paid' ELSE payment_status END,
-           paid_at = CASE
-             WHEN (? = 'paid' AND payment_method <> 'cod') OR (? = 'completed' AND payment_method = 'cod')
-             THEN NOW() ELSE paid_at END
+           cancelled_reason = CASE WHEN ? = 'cancelled' THEN COALESCE(cancelled_reason, 'Cancelled by staff') ELSE cancelled_reason END
        WHERE id = ?`,
-      [newStatus, req.user.id, newStatus, newStatus, newStatus, newStatus, orderId]
+      [newStatus, req.user.id, newStatus, orderId]
     );
 
     await conn.commit();
     res.json({ message: 'Status updated' });
+  } catch (err) {
+    await conn.rollback();
+    console.error(err);
+    res.status(500).json({ message: 'Server error' });
+  } finally {
+    conn.release();
+  }
+};
+
+// PATCH /api/orders/:id/payment   body: { action: 'received' | 'refunded', reference? }
+// Staff and admin record that the money arrived (cash collected, courier remittance, transfer verified).
+export const updateOrderPayment = async (req, res) => {
+  const { action, reference } = req.body;
+  const orderId = req.params.id;
+  const conn = await db.getConnection();
+
+  try {
+    await conn.beginTransaction();
+
+    // FOR UPDATE: two people clicking at the same moment cannot both record the payment
+    const [orders] = await conn.query(
+      'SELECT status, payment_method, payment_status FROM orders WHERE id = ? FOR UPDATE', [orderId]
+    );
+    if (orders.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ message: 'Order not found' });
+    }
+    const { status, payment_method, payment_status } = orders[0];
+
+    if (action === 'received') {
+      if (status === 'cancelled') {
+        await conn.rollback();
+        return res.status(409).json({ message: 'This order is cancelled' });
+      }
+      if (payment_status === 'paid') {
+        await conn.rollback();
+        return res.status(409).json({ message: 'The payment was already recorded' });
+      }
+      if (!['unpaid', 'awaiting_verification', 'failed'].includes(payment_status)) {
+        await conn.rollback();
+        return res.status(409).json({ message: `A ${payment_status} payment cannot be marked as received` });
+      }
+      if (payment_method === 'cod' && status === 'pending') {
+        await conn.rollback();
+        return res.status(409).json({
+          message: 'Confirm the order first. Cash on delivery is collected when the parcel is delivered.',
+        });
+      }
+
+      await conn.query(
+        `UPDATE orders
+         SET payment_status = 'paid', paid_at = NOW(), paid_by = ?, handled_by = ?,
+             payment_reference = COALESCE(NULLIF(?, ''), payment_reference)
+         WHERE id = ?`,
+        [req.user.id, req.user.id, reference || '', orderId]
+      );
+    } else {
+      // refunded
+      if (!(status === 'cancelled' && payment_status === 'paid')) {
+        await conn.rollback();
+        return res.status(409).json({
+          message: 'Only a cancelled order that was paid can be marked as refunded',
+        });
+      }
+
+      await conn.query(
+        "UPDATE orders SET payment_status = 'refunded', handled_by = ? WHERE id = ?",
+        [req.user.id, orderId]
+      );
+    }
+
+    await conn.commit();
+    res.json({ message: action === 'received' ? 'Payment recorded' : 'Marked as refunded' });
   } catch (err) {
     await conn.rollback();
     console.error(err);

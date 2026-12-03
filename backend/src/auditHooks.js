@@ -23,6 +23,24 @@ const orderStatusRule = {
   }),
 };
 
+const orderPaymentRule = {
+  before: (req) => one('SELECT order_number, total_amount, payment_method FROM orders WHERE id = ?', [req.params.id]),
+  describe: (req, body, ctx) => {
+    const ref = ctx?.order_number || `#${req.params.id}`;
+    const amount = ctx ? Number(ctx.total_amount).toFixed(2) : '';
+    return {
+      action: 'order_payment',
+      entityType: 'order',
+      entityId: Number(req.params.id),
+      summary:
+        req.body.action === 'refunded'
+          ? `Order ${ref}: payment marked as refunded`
+          : `Order ${ref}: payment received (${ctx?.payment_method || 'unknown'}) ${amount}`,
+      details: { action: req.body.action, reference: req.body.reference || null },
+    };
+  },
+};
+
 // ---------- products and variants (mounted at /api/products, so req.path is relative) ----------
 const productRule = {
   before: async (req) => {
@@ -186,6 +204,7 @@ const loginRule = {
 export const registerAuditHooks = (app) => {
   app.post('/api/auth/login', audit(loginRule));
   app.patch('/api/orders/:id/status', verifyToken, audit(orderStatusRule));
+  app.patch('/api/orders/:id/payment', verifyToken, audit(orderPaymentRule));
   app.use('/api/products', verifyToken, audit(productRule));
   app.use('/api/staff', verifyToken, audit(staffRule));
   app.post('/api/categories', verifyToken, audit(categoryRule));

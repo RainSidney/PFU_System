@@ -4,7 +4,18 @@ import api from '../api/client';
 import { Spinner, ErrorMessage, Notice, ProductImage, Field, inputClass, btnPrimary, btnSecondary } from '../components/ui';
 import { formatPrice, formatDate, getErrorMessage, paymentLabel, statusLabel, statusStyles } from '../utils/format';
 
-const STEPS = ['pending', 'paid', 'packed', 'shipped', 'completed'];
+const STEPS = ['pending', 'confirmed', 'packed', 'shipped', 'completed'];
+
+// What the customer reads about the payment
+const paymentText = (order) => {
+  if (order.payment_status === 'paid') {
+    return order.paid_at ? `Paid on ${formatDate(order.paid_at)}` : 'Paid';
+  }
+  if (order.payment_status === 'awaiting_verification') return 'Verifying your payment';
+  if (order.payment_status === 'refunded') return 'Refunded';
+  if (order.payment_status === 'failed') return 'Payment failed';
+  return order.payment_method === 'cod' ? 'To be paid on delivery' : 'Waiting for payment';
+};
 
 export default function OrderPage() {
   const { orderNumber } = useParams();
@@ -110,7 +121,7 @@ export default function OrderPage() {
         </p>
       )}
 
-      {order.status === 'pending' && prepaid && (
+      {order.status === 'pending' && prepaid && order.payment_status !== 'paid' && (
         <section className="mb-6 rounded border border-yellow-300 bg-yellow-50 p-4">
           <h2 className="mb-2 font-semibold">How to pay</h2>
           <p className="mb-2 whitespace-pre-line text-sm">{order.payment_instructions}</p>
@@ -132,11 +143,15 @@ export default function OrderPage() {
         </section>
       )}
 
-      {order.status === 'pending' && order.payment_method === 'cod' && (
-        <p className="mb-6 rounded border bg-white p-3 text-sm">
-          Cash on delivery. We will contact you to confirm this order. Please prepare {formatPrice(order.total_amount)}.
-        </p>
-      )}
+      {order.payment_method === 'cod' &&
+        order.payment_status !== 'paid' &&
+        ['pending', 'confirmed', 'packed', 'shipped'].includes(order.status) && (
+          <p className="mb-6 rounded border bg-white p-3 text-sm">
+            {order.status === 'pending'
+              ? `Cash on delivery. We will contact you to confirm this order. Please prepare ${formatPrice(order.total_amount)} for when it arrives.`
+              : `Cash on delivery. Please prepare ${formatPrice(order.total_amount)} to pay when your order arrives.`}
+          </p>
+        )}
 
       <section className="mb-6 rounded border bg-white">
         <ul className="divide-y">
@@ -166,7 +181,7 @@ export default function OrderPage() {
         <div className="rounded border bg-white p-3">
           <p className="mb-1 font-semibold">Payment</p>
           <p className="text-neutral-600">{paymentLabel[order.payment_method]}</p>
-          <p className="capitalize text-neutral-600">Status: {order.payment_status.replace('_', ' ')}</p>
+          <p className="text-neutral-600">{paymentText(order)}</p>
         </div>
       </div>
 

@@ -88,7 +88,7 @@ export const getOrder = async (req, res) => {
     const [rows] = await db.query(
       `SELECT id, order_number, status, payment_method, payment_status, payment_reference,
               subtotal, shipping_fee, discount_total, total_amount, shipping_name, shipping_phone,
-              shipping_address, courier, tracking_number, cancelled_reason, expires_at, created_at, notes
+              shipping_address, courier, tracking_number, cancelled_reason, expires_at, paid_at, created_at, notes
        FROM orders WHERE order_number = ? AND customers_id = ?`,
       [req.params.orderNumber, req.customer.id]
     );

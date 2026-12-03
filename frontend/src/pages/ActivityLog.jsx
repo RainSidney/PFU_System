@@ -16,6 +16,7 @@ const ACTIONS = {
   staff_update: ['Staff edited', 'bg-yellow-100 text-yellow-800'],
   staff_password_reset: ['Password reset', 'bg-purple-100 text-purple-700'],
   category_create: ['Category added', 'bg-green-100 text-green-700'],
+  order_payment: ['Payment', 'bg-emerald-100 text-emerald-700'],
 };
 
 const ENTITIES = [

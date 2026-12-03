@@ -4,12 +4,35 @@ import { formatPrice, statusStyles } from '../utils/format';
 import OrderHistory from './OrderHistory';
 
 const NEXT = {
-    pending: ['paid', 'cancelled'],
-    paid: ['packed', 'cancelled'],
+    pending: ['confirmed', 'cancelled'],
+    confirmed: ['packed', 'cancelled'],
     packed: ['shipped', 'cancelled'],
-    shipped: ['completed'],
+    shipped: ['completed', 'cancelled'],
     completed: [],
     cancelled: [],
+};
+
+const METHOD_LABEL = {
+    cod: 'Cash on delivery',
+    bank_transfer: 'Bank transfer',
+    ewallet: 'E-wallet',
+    card: 'Card',
+};
+
+const PAYMENT_LABEL = {
+    unpaid: 'Unpaid',
+    awaiting_verification: 'Awaiting verification',
+    paid: 'Paid',
+    failed: 'Failed',
+    refunded: 'Refunded',
+};
+
+const PAYMENT_STYLE = {
+    unpaid: 'bg-amber-100 text-amber-800',
+    awaiting_verification: 'bg-blue-100 text-blue-800',
+    paid: 'bg-green-100 text-green-800',
+    failed: 'bg-red-100 text-red-700',
+    refunded: 'bg-gray-200 text-gray-700',
 };
 
 const actionButtonStyle = (nextStatus) => {
@@ -48,7 +71,11 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }) {
 
     const changeStatus = async (newStatus) => {
         if (newStatus === 'cancelled') {
-            const confirmed = window.confirm('Cancel this order? Stock will be restored.');
+            const confirmed = window.confirm(
+                order.payment_status === 'paid'
+                    ? 'Cancel this order? Stock will be restored. Payment was already received, so you will need to refund the customer, then click "Mark as refunded".'
+                    : 'Cancel this order? Stock will be restored.'
+            );
             if (!confirmed) return;
         }
 
@@ -67,12 +94,76 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }) {
         }
     };
 
+    const markPayment = async (action) => {
+        let reference = '';
+
+        if (action === 'received') {
+            const answer = window.prompt(
+                `Confirm you received ${formatPrice(order.total_amount)} for this order.\nOptional: enter a receipt or reference number, then press OK.`,
+                ''
+            );
+            if (answer === null) return;
+            reference = answer.trim();
+        } else if (
+            !window.confirm('Mark this order as refunded? Only do this after the money was returned to the customer.')
+        ) {
+            return;
+        }
+
+        setSubmitting(true);
+        setError('');
+        try {
+            await api.patch(`/orders/${order.id}/payment`, { action, ...(reference ? { reference } : {}) });
+            await fetchOrderDetail();
+            if (onUpdated) {
+                await onUpdated();
+            }
+        } catch (err) {
+            setError(
+                err.response?.data?.errors?.[0]?.message || err.response?.data?.message || 'Failed to update payment'
+            );
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
     const items = order?.items || [];
     const computedSubtotal = items.reduce(
         (sum, item) => sum + Number(item.quantity) * Number(item.unit_price),
         0
     );
     const nextActions = order ? NEXT[order.status] || [] : [];
+    const isCod = order?.payment_method === 'cod';
+    const canReceive =
+        Boolean(order) &&
+        order.status !== 'cancelled' &&
+        ['unpaid', 'awaiting_verification', 'failed'].includes(order.payment_status) &&
+        !(isCod && order.status === 'pending');
+    const canRefund = Boolean(order) && order.status === 'cancelled' && order.payment_status === 'paid';
+
+    // Transfer and e-wallet orders cannot be confirmed until the payment is verified
+    const blockedReason = (nextStatus) =>
+        nextStatus === 'confirmed' && order.payment_method !== 'cod' && order.payment_status !== 'paid'
+            ? 'Mark the payment received first'
+            : undefined;
+
+    const paymentHint = () => {
+        if (!order) return '';
+        if (order.status === 'cancelled') {
+            return order.payment_status === 'paid'
+                ? 'Cancelled after payment. Refund the customer, then click "Mark as refunded".'
+                : '';
+        }
+        if (order.payment_status === 'paid' || order.payment_status === 'refunded') return '';
+        if (isCod) {
+            return order.status === 'pending'
+                ? 'Cash on delivery: confirm the order first. The cash is collected when the parcel is delivered.'
+                : 'Cash on delivery: click "Mark payment received" once the cash is collected or the courier has remitted it.';
+        }
+        return order.payment_status === 'awaiting_verification'
+            ? 'The customer sent a payment reference. Check your bank or e-wallet, then click "Mark payment received".'
+            : 'Waiting for the customer to pay. The order is cancelled automatically if payment does not arrive in time.';
+    };
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -188,8 +279,64 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }) {
                             </div>
                         </div>
 
+                        {/* Payment */}
+                        <div className="rounded border border-black/30 p-3 text-sm">
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                <h3 className="font-semibold text-gray-800">Payment</h3>
+                                <span
+                                    className={`rounded-full px-2 py-1 text-xs font-medium ${
+                                        PAYMENT_STYLE[order.payment_status] || 'bg-gray-100 text-gray-700'
+                                    }`}
+                                >
+                                    {PAYMENT_LABEL[order.payment_status] || order.payment_status}
+                                </span>
+                            </div>
+                            <p className="text-gray-700">
+                                <span className="font-medium">Method:</span>{' '}
+                                {METHOD_LABEL[order.payment_method] || order.payment_method}
+                            </p>
+                            {order.payment_reference && (
+                                <p className="text-gray-700">
+                                    <span className="font-medium">Reference:</span> {order.payment_reference}
+                                </p>
+                            )}
+                            {order.paid_at && order.payment_status === 'paid' && (
+                                <p className="text-gray-700">
+                                    <span className="font-medium">Received:</span>{' '}
+                                    {new Date(order.paid_at).toLocaleString()}
+                                    {order.paid_by_name ? ` by ${order.paid_by_name}` : ''}
+                                </p>
+                            )}
+                            {paymentHint() && <p className="mt-2 text-xs text-gray-500">{paymentHint()}</p>}
+
+                            {(canReceive || canRefund) && (
+                                <div className="mt-3 flex gap-2">
+                                    {canReceive && (
+                                        <button
+                                            type="button"
+                                            disabled={submitting}
+                                            onClick={() => markPayment('received')}
+                                            className="rounded bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                                        >
+                                            Mark payment received
+                                        </button>
+                                    )}
+                                    {canRefund && (
+                                        <button
+                                            type="button"
+                                            disabled={submitting}
+                                            onClick={() => markPayment('refunded')}
+                                            className="rounded border border-black/30 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                                        >
+                                            Mark as refunded
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
                         {/* Who changed what */}
-                        <OrderHistory orderId={order.id} refreshKey={order.status} />
+                        <OrderHistory orderId={order.id} refreshKey={`${order.status}-${order.payment_status}`} />
 
                         {/* Workflow Actions & Footer */}
                         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
@@ -198,7 +345,8 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }) {
                                     <button
                                         key={nextStatus}
                                         type="button"
-                                        disabled={submitting}
+                                        disabled={submitting || Boolean(blockedReason(nextStatus))}
+                                        title={blockedReason(nextStatus)}
                                         onClick={() => changeStatus(nextStatus)}
                                         className={`rounded bg-[#586FFB] px-3 py-1.5 text-xs font-medium capitalize disabled:opacity-50 ${actionButtonStyle(
                                             nextStatus

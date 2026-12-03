@@ -6,7 +6,7 @@ export const formatDate = (value) =>
 
 export const statusLabel = {
   pending: 'Order placed',
-  paid: 'Confirmed',
+  confirmed: 'Confirmed',
   packed: 'Packed',
   shipped: 'Shipped',
   completed: 'Completed',
@@ -15,7 +15,7 @@ export const statusLabel = {
 
 export const statusStyles = {
   pending: 'bg-yellow-100 text-yellow-800',
-  paid: 'bg-blue-100 text-blue-800',
+  confirmed: 'bg-blue-100 text-blue-800',
   packed: 'bg-indigo-100 text-indigo-800',
   shipped: 'bg-purple-100 text-purple-800',
   completed: 'bg-green-100 text-green-800',
