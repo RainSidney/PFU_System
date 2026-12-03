@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import api from '../api/client';
 import { useCart } from '../context/CartContext';
 import ProductCard from '../components/ProductCard';
 import { Spinner, ErrorMessage, ProductImage, btnPrimary, btnSecondary } from '../components/ui';
 import { formatPrice, getErrorMessage } from '../utils/format';
+import { sortApparelSizes } from '../pages/Shop';
 
 export default function Product() {
   const { id } = useParams();
@@ -17,6 +18,7 @@ export default function Product() {
   const [color, setColor] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
+  const [galleryPaused, setGalleryPaused] = useState(false);
   const [added, setAdded] = useState(false);
 
   useEffect(() => {
@@ -33,14 +35,32 @@ export default function Product() {
         setProduct(p);
         document.title = `${p.name} | PFU Clothing Line`;
 
-        // Start on the first size that has something in stock
-        const first = p.variants.find((v) => v.status !== 'sold_out') || p.variants[0];
-        setSize(first?.size || '');
-        setColor(first?.color || '');
+        const ordered = sortApparelSizes(p.sizes || []);
+        const availableVariant =
+          ordered.map((s) => p.variants.find((v) => v.size === s && v.status !== 'sold_out')).find(Boolean) ||
+          p.variants.find((v) => v.status !== 'sold_out') ||
+          p.variants[0];
+
+        setSize(availableVariant?.size || '');
+        setColor(availableVariant?.color || '');
       })
       .catch((err) => setError(err.response?.status === 404 ? 'Product not found' : getErrorMessage(err)))
       .finally(() => setLoading(false));
   }, [id]);
+
+  const images = Array.isArray(product?.images) ? product.images : [];
+  const orderedSizes = useMemo(() => sortApparelSizes(product?.sizes || []), [product?.sizes]);
+
+  // Automatically slide through product images on the product page
+  useEffect(() => {
+    if (galleryPaused || images.length <= 1) return;
+
+    const timer = window.setInterval(() => {
+      setActiveImage((prev) => (prev + 1) % images.length);
+    }, 3200);
+
+    return () => window.clearInterval(timer);
+  }, [galleryPaused, images.length]);
 
   if (loading) return <Spinner />;
   if (error || !product) {
@@ -65,7 +85,6 @@ export default function Product() {
   const pickSize = (s) => {
     setSize(s);
     setQuantity(1);
-    // Keep the color if it exists in the new size, otherwise move to one that does
     if (!variantFor(s, color) || variantFor(s, color).status === 'sold_out') {
       const alt = product.variants.find((v) => v.size === s && v.status !== 'sold_out');
       if (alt) setColor(alt.color);
@@ -83,7 +102,7 @@ export default function Product() {
       name: product.name,
       size,
       color,
-      image_url: product.images[0] || null,
+      image_url: images[0] || null,
       price: product.effective_price,
     });
     setAdded(true);
@@ -102,16 +121,35 @@ export default function Product() {
       </p>
 
       <div className="grid gap-8 md:grid-cols-2">
-        <div>
-          <ProductImage src={product.images[activeImage]} alt={product.name} className="aspect-[3/4] w-full rounded" />
-          {product.images.length > 1 && (
+        <div
+          onMouseEnter={() => setGalleryPaused(true)}
+          onMouseLeave={() => setGalleryPaused(false)}
+        >
+          <div className="relative aspect-[3/4] w-full overflow-hidden rounded bg-neutral-100">
+            {images.length > 0 ? (
+              images.map((src, i) => (
+                <ProductImage
+                  key={`${src}-${i}`}
+                  src={src}
+                  alt={`${product.name} ${i + 1}`}
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-out ${
+                    i === activeImage ? 'opacity-100' : 'pointer-events-none opacity-0'
+                  }`}
+                />
+              ))
+            ) : (
+              <ProductImage src={null} alt={product.name} className="h-full w-full object-cover" />
+            )}
+          </div>
+
+          {images.length > 1 && (
             <div className="mt-3 flex gap-2">
-              {product.images.map((src, i) => (
-                <button key={src} onClick={() => setActiveImage(i)} aria-label={`Show image ${i + 1}`}>
+              {images.map((src, i) => (
+                <button key={`${src}-thumb-${i}`} onClick={() => setActiveImage(i)} aria-label={`Show image ${i + 1}`}>
                   <ProductImage
                     src={src}
                     alt=""
-                    className={`h-20 w-16 rounded border-2 ${i === activeImage ? 'border-neutral-900' : 'border-transparent'}`}
+                    className={`h-20 w-16 rounded border-2 object-cover ${i === activeImage ? 'border-neutral-900' : 'border-transparent'}`}
                   />
                 </button>
               ))}
@@ -132,11 +170,11 @@ export default function Product() {
             )}
           </p>
 
-          {product.sizes.length > 0 && (
+          {orderedSizes.length > 0 && (
             <div className="mb-4">
               <p className="mb-2 text-sm font-medium">Size</p>
               <div className="flex flex-wrap gap-2">
-                {product.sizes.map((s) => (
+                {orderedSizes.map((s) => (
                   <button key={s} onClick={() => pickSize(s)} disabled={!sizeAvailable(s)} className={chip(s === size, !sizeAvailable(s))}>
                     {s}
                   </button>

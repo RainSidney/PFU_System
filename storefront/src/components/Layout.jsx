@@ -2,18 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import api from '../api/client';
 
-const POPULAR_SEARCHES = [
-  'Hoodie',
-  'T-shirt',
-  'Cap',
-  'Carabiner',
-  'Keychains',
-  'Everyday essentials',
-  'New arrivals',
+// Fallback popular product names if /store/products hasn't loaded yet or returns empty
+const FALLBACK_POPULAR_PRODUCTS = [
+  'LAYETH',
+  'Good Will',
+  'Prodigal Son',
+  'Tuff as Nailz',
+  'Thorns Keychain',
 ];
 
-const QUICK_CATEGORIES = ['Cap', 'Carabiner', 'Hoodie', 'Keychains', 'T-shirt'];
+const QUICK_CATEGORIES = ['Cap', 'Carabiner', 'Hoodie', 'Keychain', 'T-shirt'];
 
 export default function Layout() {
   const { customer, logout } = useAuth();
@@ -24,6 +24,8 @@ export default function Layout() {
   const [term, setTerm] = useState('');
   const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [popularProducts, setPopularProducts] = useState(FALLBACK_POPULAR_PRODUCTS);
+  const [categoriesMap, setCategoriesMap] = useState({});
 
   const searchContainerRef = useRef(null);
   const searchInputRef = useRef(null);
@@ -32,6 +34,64 @@ export default function Layout() {
     window.scrollTo(0, 0);
     setSearchOpen(false);
   }, [pathname]);
+
+  // Load real product names from your store so popular searches match actual products
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/store/products', { params: { featured: 1, limit: 6 } })
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res.data?.data)
+          ? res.data.data
+          : Array.isArray(res.data)
+            ? res.data
+            : [];
+        const names = Array.from(
+          new Set(list.map((p) => p?.name?.trim()).filter(Boolean))
+        );
+        if (names.length > 0) {
+          setPopularProducts(names);
+        }
+      })
+      .catch(() => {
+        // Keep FALLBACK_POPULAR_PRODUCTS if request fails
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load categories so quick category links resolve to their category ID
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/store/categories')
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res.data?.data)
+          ? res.data.data
+          : Array.isArray(res.data)
+            ? res.data
+            : [];
+        const map = {};
+        for (const cat of list) {
+          const catName = (cat?.name ?? cat?.category_name ?? '').trim().toLowerCase();
+          if (catName && cat?.id != null) {
+            map[catName] = cat.id;
+          }
+        }
+        setCategoriesMap(map);
+      })
+      .catch(() => {
+        // Keep fallback routing if request fails
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -75,6 +135,16 @@ export default function Layout() {
     navigate(cleaned ? `/shop?search=${encodeURIComponent(cleaned)}` : '/shop');
   };
 
+  const goToCategory = (categoryName) => {
+    closeSearch();
+    const matchedId = categoriesMap[categoryName.trim().toLowerCase()];
+    if (matchedId != null) {
+      navigate(`/shop?category=${encodeURIComponent(matchedId)}`);
+    } else {
+      navigate(`/shop?category=${encodeURIComponent(categoryName)}`);
+    }
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     goToSearch(term);
@@ -88,7 +158,7 @@ export default function Layout() {
     }`;
 
   const matchingSuggestions = term.trim()
-    ? POPULAR_SEARCHES.filter((item) => item.toLowerCase().includes(term.trim().toLowerCase()))
+    ? popularProducts.filter((item) => item.toLowerCase().includes(term.trim().toLowerCase()))
     : [];
 
   return (
@@ -120,13 +190,13 @@ export default function Layout() {
               }`}
             >
               <NavLink to="/shop" className={navClass}>
-                Shop
+                SHOP
               </NavLink>
               <NavLink to="/about" className={navClass}>
-                About
+                ABOUT
               </NavLink>
               <NavLink to="/contact" className={navClass}>
-                Contact
+                CONTACT
               </NavLink>
             </nav>
           </div>
@@ -164,7 +234,7 @@ export default function Layout() {
                   }}
                   placeholder={searchOpen ? 'Search products, categories...' : 'Search products'}
                   aria-label="Search products"
-                  className={`w-full py-1.5 pr-12 pl-10 text-sm text-neutral-900 placeholder:text-neutral-500 transition-all duration-300 ease-out focus:outline-none ${
+                  className={`rounded-full w-full py-1.5 pr-12 pl-10 text-sm text-neutral-900 placeholder:text-neutral-500 transition-all duration-300 ease-out focus:outline-none ${
                     searchOpen
                       ? 'rounded-full border border-neutral-300 bg-neutral-100/90 py-2 shadow-inner focus:border-neutral-900 focus:bg-white'
                       : 'rounded-[4px] border border-neutral-300/90 bg-neutral-100/70 hover:bg-neutral-100'
@@ -313,11 +383,11 @@ export default function Layout() {
                   </div>
                 )}
 
-                {/* Popular Search Terms */}
+                {/* Popular Search Terms (Product Names) */}
                 <div className="mb-6">
                   <p className="mb-3 text-xs font-medium text-neutral-500">Popular Search Terms</p>
                   <div className="flex flex-wrap gap-2">
-                    {POPULAR_SEARCHES.map((item) => (
+                    {popularProducts.map((item) => (
                       <button
                         key={item}
                         type="button"
@@ -341,10 +411,7 @@ export default function Layout() {
                       <button
                         key={category}
                         type="button"
-                        onClick={() => {
-                          closeSearch();
-                          navigate(`/shop?category=${encodeURIComponent(category)}`);
-                        }}
+                        onClick={() => goToCategory(category)}
                         className="flex items-center justify-between rounded-[4px] border border-neutral-200 px-3.5 py-2 text-left text-sm font-medium text-neutral-800 transition-colors hover:border-neutral-900 hover:bg-neutral-50"
                       >
                         <span>{category}</span>
@@ -372,20 +439,20 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      <footer className="mt-16 border-t bg-white">
+      <footer className="mt-16 border-t border-black/30 bg-black">
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 text-sm text-neutral-600 sm:grid-cols-3">
           <div>
-            <p className="mb-2 font-semibold text-neutral-900">PFU Clothing Line</p>
+            <p className="mb-2 font-semibold text-white">PFU Clothing Line</p>
             <p>Do you believe in divine intervention?</p>
           </div>
           <div className="space-y-1">
-            <p className="mb-2 font-semibold text-neutral-900">Help</p>
+            <p className="mb-2 font-semibold text-white">Help</p>
             <Link className="block hover:underline" to="/faq">FAQ</Link>
             <Link className="block hover:underline" to="/shipping-returns">Shipping and returns</Link>
             <Link className="block hover:underline" to="/contact">Contact us</Link>
           </div>
           <div className="space-y-1">
-            <p className="mb-2 font-semibold text-neutral-900">Legal</p>
+            <p className="mb-2 font-semibold text-white">Legal</p>
             <Link className="block hover:underline" to="/privacy">Privacy policy</Link>
             <Link className="block hover:underline" to="/terms">Terms of service</Link>
           </div>

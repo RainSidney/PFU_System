@@ -1,9 +1,36 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import api from '../api/client';
 import ProductCard from '../components/ProductCard';
 import { Spinner, ErrorMessage, inputClass, btnSecondary } from '../components/ui';
 import { getErrorMessage } from '../utils/format';
+
+const SIZE_ORDER = [
+  'XXS', '2XS',
+  'XS', 'X-SMALL', 'EXTRA SMALL',
+  'S', 'SM', 'SMALL',
+  'M', 'MD', 'MED', 'MEDIUM',
+  'L', 'LG', 'LARGE',
+  'XL', 'X-LARGE', 'EXTRA LARGE',
+  '2XL', 'XXL', '2X-LARGE',
+  '3XL', 'XXXL', '3X-LARGE',
+  '4XL', 'XXXXL',
+  'FREE SIZE', 'ONE SIZE', 'OS',
+];
+
+export function sortApparelSizes(sizes = []) {
+  return [...sizes].sort((a, b) => {
+    const normA = String(a).trim().toUpperCase();
+    const normB = String(b).trim().toUpperCase();
+    const idxA = SIZE_ORDER.indexOf(normA);
+    const idxB = SIZE_ORDER.indexOf(normB);
+
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return String(a).localeCompare(String(b));
+  });
+}
 
 export default function Shop() {
   const [params, setParams] = useSearchParams();
@@ -22,6 +49,8 @@ export default function Shop() {
     api.get('/store/categories').then((r) => setCategories(r.data)).catch(() => {});
     api.get('/store/filters').then((r) => setFilters(r.data)).catch(() => {});
   }, []);
+
+  const orderedSizes = useMemo(() => sortApparelSizes(filters.sizes), [filters.sizes]);
 
   // Every filter lives in the URL, so a filtered page can be shared or bookmarked
   const query = params.toString();
@@ -94,11 +123,11 @@ export default function Shop() {
             </div>
           </div>
 
-          {filters.sizes.length > 0 && (
+          {orderedSizes.length > 0 && (
             <div>
               <h2 className="mb-2 text-sm font-semibold">Size</h2>
               <div className="flex flex-wrap gap-2">
-                {filters.sizes.map((s) => (
+                {orderedSizes.map((s) => (
                   <button
                     key={s}
                     className={chip(params.get('size') === s)}

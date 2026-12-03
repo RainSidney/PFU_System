@@ -10,12 +10,26 @@ const HERO_EXPERIMENT = {
   fontFamily: '"Oswald", "Anton", sans-serif', // try '"Anton", "Oswald", sans-serif'
   fontWeight: 800,
   italic: true,          // true = slanted like the PRAY sample, false = upright
-  scaleX: 1.50,          // wideness: 1 = normal, 1.15–1.3 = stretched wider
-  scaleY: 1.06,          // height: 1 = normal, 1.05–1.15 = taller
-  tracking: '0.04em',    // letter spacing
-  strokeWidth: '2px',    // extra thickness: '0px', '0.75px', '1px', '1.5px'
+  scaleX: 1.70,          // wideness: 1 = normal, 1.15–1.3 = stretched wider
+  scaleY: 1.40,          // height: 1 = normal, 1.05–1.15 = taller
+  tracking: '0.08em',    // letter spacing
+  strokeWidth: '1.9px',  // extra thickness: '0px', '0.75px', '1px', '1.5px', '2px'
+  // Options: 'hard' | 'glow' | 'layered' | 'none'
+  shadowStyle: 'layered',
+  // Optional small label above the heading to frame the pop
+  showKicker: true,
+  kickerText: 'Buy now!!!',
+  // Pop-in animation whenever the slide changes
+  popAnimation: true,
   // Options: 'center' | 'bottom-left' | 'bottom-center' | 'top-left'
   position: 'bottom-left',
+};
+
+const SHADOW_PRESETS = {
+  none: 'none',
+  hard: '4px 4px 0px rgba(0, 0, 0, 0.92)',
+  glow: '0 0 24px rgba(255, 255, 255, 0.28), 0 8px 24px rgba(0, 0, 0, 0.85)',
+  layered: '3px 3px 0px rgba(88, 111, 251, 0.75), 7px 7px 0px rgba(0, 0, 0, 0.9)',
 };
 
 const POSITION_CLASSES = {
@@ -54,7 +68,7 @@ const HERO_SLIDES = [
     type: 'video',
     src: '/videos/herovid2.mp4',
     poster: '/images/hero-3-poster.jpg',
-    heading: 'T-shirts collection',
+    heading: 'T-shirt collection',
     subtext: 'Check out our latest designs',
     shopLabel: 'Shop',
     shopTo: '/shop/T-shirt',
@@ -287,6 +301,7 @@ export default function Home() {
   const currentSlide = HERO_SLIDES[activeIndex];
   const placementClass = POSITION_CLASSES[HERO_EXPERIMENT.position] || POSITION_CLASSES.center;
   const isLeftAligned = HERO_EXPERIMENT.position.endsWith('left');
+  const activeShadow = SHADOW_PRESETS[HERO_EXPERIMENT.shadowStyle] || SHADOW_PRESETS.none;
 
   const goPrev = () => {
     setActiveIndex((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
@@ -298,8 +313,27 @@ export default function Home() {
 
   return (
     <div>
+      <style>{`
+        @keyframes heroHeadingPop {
+          0% {
+            opacity: 0;
+            transform: translateY(14px) scale(
+              ${HERO_EXPERIMENT.scaleX * 0.94},
+              ${HERO_EXPERIMENT.scaleY * 0.94}
+            );
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(
+              ${HERO_EXPERIMENT.scaleX},
+              ${HERO_EXPERIMENT.scaleY}
+            );
+          }
+        }
+      `}</style>
+
       {/* Hero Section: Video -> Image -> Video -> Image */}
-      <section className="relative h-[75vh] min-h-[500px] max-h-[860px] w-full overflow-hidden bg-neutral-950 text-white">
+      <section className="relative h-[88vh] min-h-[500px] max-h-[860px] w-full overflow-hidden bg-neutral-950 text-white">
         {HERO_SLIDES.map((slide, idx) => {
           const isCurrent = idx === activeIndex;
           return (
@@ -333,26 +367,38 @@ export default function Home() {
 
         {/* Positioned Overlay Text & Actions */}
         <div className={`relative z-20 mx-auto flex h-full w-full max-w-7xl flex-col ${placementClass}`}>
+          {HERO_EXPERIMENT.showKicker && (
+            <span className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-black/40 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-neutral-100 uppercase backdrop-blur-xs">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#586FFB]" />
+              {HERO_EXPERIMENT.kickerText}
+            </span>
+          )}
+
           <h1
+            key={currentSlide.id}
             style={{
               fontFamily: HERO_EXPERIMENT.fontFamily,
               fontWeight: HERO_EXPERIMENT.fontWeight,
               letterSpacing: HERO_EXPERIMENT.tracking,
               WebkitTextStroke:
                 HERO_EXPERIMENT.strokeWidth !== '0px'
-                  ? `${HERO_EXPERIMENT.strokeWidth} currentColor`
+                  ? `${HERO_EXPERIMENT.strokeWidth} rgba(0, 0, 0, 0.55)`
                   : 'none',
+              textShadow: activeShadow,
               transform: `scale(${HERO_EXPERIMENT.scaleX}, ${HERO_EXPERIMENT.scaleY})`,
               transformOrigin: isLeftAligned ? 'left center' : 'center center',
+              animation: HERO_EXPERIMENT.popAnimation
+                ? 'heroHeadingPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both'
+                : 'none',
             }}
-            className={`mb-3 max-w-4xl text-5xl leading-[0.95] uppercase sm:text-7xl ${
+            className={`mb-6 max-w-4xl text-5xl leading-[0.95] uppercase sm:text-7xl ${
               HERO_EXPERIMENT.italic ? 'italic' : 'not-italic'
             }`}
           >
             {currentSlide.heading}
           </h1>
 
-          <p className="mb-6 max-w-xl text-sm text-neutral-200 sm:text-base">
+          <p className="mb-6 max-w-xl text-sm text-neutral-200 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] sm:text-base">
             {currentSlide.subtext}
           </p>
 
@@ -360,7 +406,7 @@ export default function Home() {
             {currentSlide.shopLabel && (
               <Link
                 to={currentSlide.shopTo || '/shop'}
-                className="rounded-full bg-white px-6 py-2.5 text-sm font-medium text-neutral-950 transition-colors hover:bg-neutral-200"
+                className="rounded-full bg-white px-6 py-2.5 text-sm font-medium text-neutral-950 shadow-md transition-colors hover:bg-neutral-200"
               >
                 {currentSlide.shopLabel}
               </Link>
@@ -369,7 +415,7 @@ export default function Home() {
             {currentSlide.aboutLabel && (
               <Link
                 to={currentSlide.aboutTo || '/about'}
-                className="rounded-full border border-white/80 bg-black/35 px-6 py-2.5 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-neutral-950"
+                className="rounded-full border border-white/80 bg-black/40 px-6 py-2.5 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-neutral-950"
               >
                 {currentSlide.aboutLabel}
               </Link>
