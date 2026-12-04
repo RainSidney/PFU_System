@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import api from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import ProductCard from '../components/ProductCard';
 import { Spinner, ErrorMessage, ProductImage, btnPrimary, btnSecondary } from '../components/ui';
@@ -9,6 +10,8 @@ import { sortApparelSizes } from '../pages/Shop';
 
 export default function Product() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { customer } = useAuth();
   const { add } = useCart();
 
   const [product, setProduct] = useState(null);
@@ -94,18 +97,32 @@ export default function Product() {
   const soldOut = !variant || variant.status === 'sold_out';
   const max = variant?.max_quantity || 1;
 
+  const buildCartItem = () => ({
+    variantId: variant.id,
+    quantity,
+    name: product.name,
+    size,
+    color,
+    image_url: images[0] || null,
+    price: product.effective_price,
+  });
+
   const addToCart = () => {
     if (soldOut) return;
-    add({
-      variantId: variant.id,
-      quantity,
-      name: product.name,
-      size,
-      color,
-      image_url: images[0] || null,
-      price: product.effective_price,
-    });
+    add(buildCartItem());
     setAdded(true);
+  };
+
+  const buyNow = () => {
+    if (soldOut) return;
+    add(buildCartItem());
+    sessionStorage.removeItem('pfu_selected_checkout_variants');
+    setAdded(false);
+    if (customer) {
+      navigate('/checkout');
+    } else {
+      navigate('/login', { state: { from: { pathname: '/checkout' } } });
+    }
   };
 
   const chip = (active, disabled) =>
@@ -200,14 +217,20 @@ export default function Product() {
             {soldOut ? 'Sold out' : variant.status === 'low' ? `Only ${variant.left} left` : 'In stock'}
           </p>
 
-          <div className="mb-6 flex items-center gap-3">
-            <div className="flex items-center rounded border bg-white">
-              <button className="px-3 py-2 disabled:opacity-40" disabled={quantity <= 1} onClick={() => setQuantity(quantity - 1)} aria-label="Decrease quantity">-</button>
-              <span className="w-8 text-center">{quantity}</span>
-              <button className="px-3 py-2 disabled:opacity-40" disabled={soldOut || quantity >= max} onClick={() => setQuantity(quantity + 1)} aria-label="Increase quantity">+</button>
+          <div className="mb-6 space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center rounded border bg-white">
+                <button className="px-3 py-2 disabled:opacity-40" disabled={quantity <= 1} onClick={() => setQuantity(quantity - 1)} aria-label="Decrease quantity">-</button>
+                <span className="w-8 text-center">{quantity}</span>
+                <button className="px-3 py-2 disabled:opacity-40" disabled={soldOut || quantity >= max} onClick={() => setQuantity(quantity + 1)} aria-label="Increase quantity">+</button>
+              </div>
+              <button onClick={addToCart} disabled={soldOut} className={`${btnSecondary} flex-1`}>
+                {soldOut ? 'Sold out' : 'Add to cart'}
+              </button>
             </div>
-            <button onClick={addToCart} disabled={soldOut} className={`${btnPrimary} flex-1`}>
-              {soldOut ? 'Sold out' : 'Add to cart'}
+
+            <button onClick={buyNow} disabled={soldOut} className={`${btnPrimary} w-full`}>
+              {soldOut ? 'Sold out' : 'Buy now'}
             </button>
           </div>
 

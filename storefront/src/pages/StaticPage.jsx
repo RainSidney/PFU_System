@@ -3,13 +3,6 @@ import { useEffect } from 'react';
 // Starter text only. Replace it with the shop's real policies and have the legal pages reviewed
 // by a qualified person for the country the shop operates in before launch.
 const PAGES = {
-  about: {
-    title: 'About PFU Clothing Line',
-    body: [
-      'PFU Clothing Line is a small local brand making simple, comfortable everyday clothing.',
-      'Every piece is designed to last, and every order is packed by hand.',
-    ],
-  },
   faq: {
     title: 'Frequently asked questions',
     body: [

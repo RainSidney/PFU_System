@@ -100,39 +100,49 @@ const getProductCover = (product) => {
   return null;
 };
 
-// Automatically adapts Bento spans to any category count without leaving empty grid gaps
+// Automatically adapts Bento spans so every category count forms a tight, squared-off bento without gaps
+// Automatically adapts Bento spans so every category count has clean proportions and frames products well
 const getBentoTileSpan = (index, total) => {
-  if (total === 1) return 'col-span-2 md:col-span-4 md:row-span-2 min-h-[260px]';
-  if (total === 2) return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[260px]';
+  if (total === 1) return 'col-span-2 md:col-span-4 md:row-span-2 min-h-[300px]';
+  if (total === 2) return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[280px]';
   if (total === 3) {
     return index === 0
-      ? 'col-span-2 md:col-span-2 md:row-span-2 min-h-[260px]'
-      : 'col-span-1 md:col-span-2 md:row-span-1 min-h-[200px]';
+      ? 'col-span-2 md:col-span-2 md:row-span-2 min-h-[280px]'
+      : 'col-span-2 md:col-span-2 md:row-span-1 min-h-[220px]';
   }
   if (total === 4) {
-    if (index === 0) return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[260px]';
-    if (index === 1) return 'col-span-2 md:col-span-2 md:row-span-1 min-h-[200px]';
-    return 'col-span-1 md:col-span-1 md:row-span-1 min-h-[200px]';
+    if (index === 0) return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[280px]';
+    if (index === 1) return 'col-span-2 md:col-span-2 md:row-span-1 min-h-[220px]';
+    return 'col-span-1 md:col-span-1 md:row-span-1 min-h-[220px]';
+  }
+  if (total === 5) {
+    if (index === 0) return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[280px]';
+    if (index === 1) return 'col-span-2 md:col-span-2 md:row-span-1 min-h-[220px]';
+    if (index === 2 || index === 3) return 'col-span-1 md:col-span-1 md:row-span-1 min-h-[220px]';
+    // Give the 5th full-width banner 2 rows of height so tall graphics like tees aren't cropped into a thin strip
+    return 'col-span-2 md:col-span-4 md:row-span-2 min-h-[300px]';
   }
 
-  // 5+ categories: repeating 5-item bento cycle with clean remainder fill
-  const pos = index % 5;
-  const remaining = total - index;
+  // 6+ categories: balanced blocks with taller rows for full-width banners
+  const blockIndex = Math.floor(index / 4);
+  const blockStart = blockIndex * 4;
+  const blockSize = Math.min(4, total - blockStart);
+  const posInBlock = index - blockStart;
 
-  if (pos === 0) {
-    if (remaining === 1) return 'col-span-2 md:col-span-4 md:row-span-1 min-h-[220px]';
-    if (remaining === 2) return 'col-span-2 md:col-span-2 md:row-span-1 min-h-[220px]';
-    return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[260px]';
+  if (blockSize === 4) {
+    if (posInBlock === 0) return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[280px]';
+    if (posInBlock === 1) return 'col-span-2 md:col-span-2 md:row-span-1 min-h-[220px]';
+    return 'col-span-1 md:col-span-1 md:row-span-1 min-h-[220px]';
   }
-  if (pos === 1) {
-    return remaining === 1
-      ? 'col-span-2 md:col-span-2 md:row-span-2 min-h-[260px]'
-      : 'col-span-2 md:col-span-2 md:row-span-1 min-h-[200px]';
+  if (blockSize === 3) {
+    return posInBlock === 0
+      ? 'col-span-2 md:col-span-2 md:row-span-2 min-h-[280px]'
+      : 'col-span-2 md:col-span-2 md:row-span-1 min-h-[220px]';
   }
-  if (pos === 2 && remaining === 1) {
-    return 'col-span-2 md:col-span-2 md:row-span-1 min-h-[200px]';
+  if (blockSize === 2) {
+    return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[280px]';
   }
-  return 'col-span-1 md:col-span-1 md:row-span-1 min-h-[200px]';
+  return 'col-span-2 md:col-span-4 md:row-span-2 min-h-[300px]';
 };
 
 function CategoryBentoCard({ category, images, spanClass }) {
@@ -171,7 +181,7 @@ function CategoryBentoCard({ category, images, spanClass }) {
             src={src}
             alt={`${category.name} product ${idx + 1}`}
             loading="lazy"
-            className={`absolute inset-0 h-full w-full object-cover transition-all duration-700 ease-out ${
+            className={`absolute inset-0 h-full w-full object-cover object-center transition-all duration-700 ease-out ${
               idx === slideIndex ? 'scale-105 opacity-100' : 'scale-100 opacity-0'
             }`}
           />
@@ -496,7 +506,7 @@ export default function Home() {
                   </Link>
                 </div>
 
-                <div className="grid auto-rows-[210px] grid-cols-2 gap-4 md:grid-cols-4">
+                <div className="grid auto-rows-[230px] grid-flow-dense grid-cols-2 gap-4 md:grid-cols-4">
                   {categories.map((c, idx) => (
                     <CategoryBentoCard
                       key={c.id}

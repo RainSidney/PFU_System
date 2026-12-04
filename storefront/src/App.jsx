@@ -4,6 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import AccountLayout from './components/AccountLayout';
 import Home from './pages/Home';
 import Shop from './pages/Shop';
+import About from './pages/About';
 import Product from './pages/Product';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
@@ -36,7 +37,7 @@ export default function App() {
         <Route path="/verify-email/:token" element={<VerifyEmail />} />
 
         <Route path="/contact" element={<Contact />} />
-        <Route path="/about" element={<StaticPage page="about" />} />
+        <Route path="/about" element={<About />} />
         <Route path="/faq" element={<StaticPage page="faq" />} />
         <Route path="/shipping-returns" element={<StaticPage page="shipping" />} />
         <Route path="/privacy" element={<StaticPage page="privacy" />} />

@@ -1,17 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { Spinner, ErrorMessage, Notice, Field, inputClass, btnPrimary, btnSecondary } from '../components/ui';
 import { formatPrice, getErrorMessage, paymentLabel } from '../utils/format';
 
+const SELECTED_CHECKOUT_KEY = 'pfu_selected_checkout_variants';
 const emptyAddress = { recipient_name: '', phone: '', line1: '', line2: '', city: '', province: '', postal_code: '' };
 
 export default function Checkout() {
   const { customer } = useAuth();
-  const { items, clear } = useCart();
+  const { items, remove } = useCart();
+  const location = useLocation();
   const navigate = useNavigate();
+
+  // Determine which cart items were checked for checkout
+  const stateIds = location.state?.selectedVariantIds;
+  const savedIds = (() => {
+    try {
+      const raw = sessionStorage.getItem(SELECTED_CHECKOUT_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const targetVariantIds = Array.isArray(stateIds) && stateIds.length > 0 ? stateIds : savedIds;
+
+  const checkoutItems =
+    Array.isArray(targetVariantIds) && targetVariantIds.length > 0
+      ? items.filter((i) => targetVariantIds.includes(i.variantId))
+      : items;
 
   const [summary, setSummary] = useState(null);
   const [settings, setSettings] = useState(null);
@@ -40,12 +60,12 @@ export default function Checkout() {
   const loadSummary = () =>
     api
       .post('/store/cart/validate', {
-        items: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
+        items: checkoutItems.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
       })
       .then((res) => setSummary(res.data));
 
   useEffect(() => {
-    if (items.length === 0) {
+    if (checkoutItems.length === 0) {
       setLoading(false);
       return;
     }
@@ -66,11 +86,11 @@ export default function Checkout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (items.length === 0) {
+  if (checkoutItems.length === 0) {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center">
-        <h1 className="mb-4 text-2xl font-bold">Your cart is empty</h1>
-        <Link to="/shop" className={btnPrimary}>Continue shopping</Link>
+        <h1 className="mb-4 text-2xl font-bold">No items selected for checkout</h1>
+        <Link to="/cart" className={btnPrimary}>Back to cart</Link>
       </div>
     );
   }
@@ -86,7 +106,7 @@ export default function Checkout() {
     setSubmitting(true);
 
     const payload = {
-      items: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
+      items: checkoutItems.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
       paymentMethod,
       note: note || undefined,
     };
@@ -101,7 +121,11 @@ export default function Checkout() {
       const res = await api.post('/customer/orders', payload, {
         headers: { 'Idempotency-Key': idempotencyKey.current },
       });
-      clear();
+
+      // Remove only the checked-out items so unchecked items remain in the cart
+      checkoutItems.forEach((item) => remove(item.variantId));
+      sessionStorage.removeItem(SELECTED_CHECKOUT_KEY);
+
       navigate(`/order-confirmation/${res.data.order_number}`, { replace: true, state: { placed: true } });
     } catch (err) {
       const data = err.response?.data;

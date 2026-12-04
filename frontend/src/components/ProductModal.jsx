@@ -139,6 +139,21 @@ export default function ProductModal({product, onClose, onSaved}) {
         try{
             if (product) {
                 await api.put(`/products/${product.id}`, payload);
+
+                // Save all existing variant changes alongside the product
+                const existingVariants = variants.filter((v) => v.id);
+                if (existingVariants.length > 0) {
+                    await Promise.all(
+                        existingVariants.map((v) =>
+                            api.put(`/products/variants/${v.id}`, {
+                                sku: v.sku,
+                                size: v.size,
+                                color: v.color,
+                                stock: Number(v.stock),
+                            })
+                        )
+                    );
+                }
             } else {
                 const res = await api.post('/products', payload);
 
@@ -156,7 +171,7 @@ export default function ProductModal({product, onClose, onSaved}) {
             onSaved();
         } catch(err) {
             const data = err.response?.data;
-            setError(data?.errors?.map((e) => `${e.field}: ${e.message}`).join(',') || data?.message || 'Something went wrong');
+            setError(data?.errors?.map((e) => `${e.field}: ${e.message}`).join(', ') || data?.message || 'Something went wrong');
         } finally {
             setSaving(false);
         }
@@ -173,20 +188,6 @@ export default function ProductModal({product, onClose, onSaved}) {
         if(!product) return;
         const res = await api.get(`/products/${product.id}`);
         setVariants(res.data.variants || []);
-    };
-
-    const handleSaveVariant = async (variant) => {
-        setError('');
-        try{
-            await api.put(`/products/variants/${variant.id}`, {
-                sku: variant.sku,
-                size: variant.size,
-                color: variant.color,
-                stock: Number(variant.stock),
-            });
-        } catch (err) {
-            setError(formatApiError(err));
-        }
     };
 
     const handleDeleteVariant = async (variant, index) => {
@@ -316,20 +317,6 @@ export default function ProductModal({product, onClose, onSaved}) {
                                             placeholder="Stock"
                                             className="w-full rounded border border-black/30 bg-white p-1.5 text-sm"/>
                                         </div>
-
-                                        {product && v.id && (
-                                            <button
-                                                type="button"
-                                                onClick={() => handleSaveVariant(v)}
-                                                title="Save variant"
-                                                aria-label="Save variant"
-                                                className="rounded bg-emerald-400 p-1.5 text-white transition-colors hover:bg-emerald-700"
-                                            >
-                                                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                                                </svg>
-                                            </button>
-                                        )}
 
                                         {product && (
                                             <button
