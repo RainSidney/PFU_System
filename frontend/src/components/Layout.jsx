@@ -16,6 +16,7 @@ export default function Layout() {
 
     const [counts, setCounts] = useState({
         orders: 0,
+        returns: 0,
         activity: 0,
     });
 
@@ -34,6 +35,14 @@ export default function Layout() {
             try {
                 const ordersRes = await api.get("/orders", { params: { status: "pending" } });
                 const pendingOrders = Array.isArray(ordersRes.data) ? ordersRes.data.length : 0;
+
+                let openReturns = 0;
+                try {
+                    const returnsRes = await api.get("/returns", { params: { status: "requested" } });
+                    openReturns = Array.isArray(returnsRes.data) ? returnsRes.data.length : 0;
+                } catch {
+                    openReturns = 0;
+                }
 
                 let activityCount = 0;
                 if (user.role === "admin") {
@@ -82,6 +91,7 @@ export default function Layout() {
                 if (isMounted) {
                     setCounts({
                         orders: pendingOrders,
+                        returns: openReturns,
                         activity: activityCount,
                     });
                 }
@@ -158,6 +168,27 @@ export default function Layout() {
                                     {counts.orders > 0 && (
                                         <span className="rounded-[5px] bg-white/[0.07] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-neutral-300">
                                             {counts.orders > 99 ? "99+" : counts.orders}
+                                        </span>
+                                    )}
+                                </>
+                            )}
+                        </NavLink>
+
+                        <NavLink to="/returns" className={linkClass}>
+                            {({ isActive }) => (
+                                <>
+                                    {isActive && (
+                                        <span className="absolute inset-y-1 left-0 w-0.75 rounded-full bg-[#586FFB]" />
+                                    )}
+                                    <span className="flex items-center gap-2.5">
+                                        <svg className="h-4 w-4 shrink-0 text-neutral-400 group-hover:text-neutral-200" fill="none" stroke="currentColor" strokeWidth="1.7" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M16 15v-1a4 4 0 00-4-4H8m0 0l3 3m-3-3l3-3m9 14V5a2 2 0 00-2-2H6a2 2 0 00-2 2v16l4-2 4 2 4-2 4 2z" />
+                                        </svg>
+                                        <span>Returns</span>
+                                    </span>
+                                    {counts.returns > 0 && (
+                                        <span className="rounded-[5px] bg-white/[0.07] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-neutral-300">
+                                            {counts.returns > 99 ? "99+" : counts.returns}
                                         </span>
                                     )}
                                 </>

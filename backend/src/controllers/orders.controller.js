@@ -74,7 +74,14 @@ export const getOrdersByID = async (req, res) => {
             JOIN products p ON p.id = v.product_id
             WHERE oi.order_id = ?
         `, [id]);
-        res.json({ ...order, items });
+        const [returns] = await db.query(`
+            SELECT id, return_number, status, reason, resolution, refund_amount, created_at
+            FROM order_returns
+            WHERE order_id = ?
+            ORDER BY id DESC
+        `, [id]);
+
+        res.json({ ...order, items, returns });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Server Error' });
@@ -143,9 +150,10 @@ export const updateOrderStatus = async (req, res) => {
     await conn.query(
       `UPDATE orders
        SET status = ?, handled_by = ?,
-           cancelled_reason = CASE WHEN ? = 'cancelled' THEN COALESCE(cancelled_reason, 'Cancelled by staff') ELSE cancelled_reason END
+           cancelled_reason = CASE WHEN ? = 'cancelled' THEN COALESCE(cancelled_reason, 'Cancelled by staff') ELSE cancelled_reason END,
+           completed_at = CASE WHEN ? = 'completed' THEN NOW() ELSE completed_at END
        WHERE id = ?`,
-      [newStatus, req.user.id, newStatus, orderId]
+      [newStatus, req.user.id, newStatus, newStatus, orderId]
     );
 
     await conn.commit();
@@ -216,7 +224,7 @@ export const updateOrderPayment = async (req, res) => {
       }
 
       await conn.query(
-        "UPDATE orders SET payment_status = 'refunded', handled_by = ? WHERE id = ?",
+        "UPDATE orders SET payment_status = 'refunded', refunded_amount = total_amount, handled_by = ? WHERE id = ?",
         [req.user.id, orderId]
       );
     }

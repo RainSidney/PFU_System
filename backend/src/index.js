@@ -26,6 +26,8 @@ import activityRoutes from './routes/activity.routes.js';
 import reportsRoutes from './routes/reports.routes.js';
 import { UPLOADS_ROOT } from './config/uploads.js';
 import productImageRoutes from './routes/productImages.routes.js';
+import customerReturnRoutes from './routes/customerReturns.routes.js';
+import returnRoutes from './routes/returns.routes.js';
 
 
 const app = express();
@@ -57,9 +59,11 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/store', storeRoutes);
 app.use('/api/customer/auth', customerAuthRoutes);
+app.use('/api/customer', customerReturnRoutes);
 app.use('/api/customer', customerRoutes);
 app.use('/api/activity', activityRoutes);
 app.use('/api/reports', reportsRoutes);
+app.use('/api/returns', returnRoutes);
 
 
 

@@ -9,6 +9,7 @@ import Product from './pages/Product';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import OrderPage from './pages/OrderPage';
+import ReturnRequest from './pages/ReturnRequest';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
@@ -50,6 +51,7 @@ export default function App() {
             <Route index element={<Profile />} />
             <Route path="orders" element={<OrderHistory />} />
             <Route path="orders/:orderNumber" element={<OrderPage />} />
+            <Route path="orders/:orderNumber/return" element={<ReturnRequest />} />
             <Route path="addresses" element={<Addresses />} />
           </Route>
         </Route>

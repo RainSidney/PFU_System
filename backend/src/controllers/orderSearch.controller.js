@@ -2,7 +2,7 @@ import { db } from '../config/db.js';
 
 const STATUSES = ['pending', 'confirmed', 'packed', 'shipped', 'completed', 'cancelled'];
 const METHODS = ['cod', 'bank_transfer', 'ewallet', 'card'];
-const PAYMENT_STATUSES = ['unpaid', 'awaiting_verification', 'paid', 'failed', 'refunded'];
+const PAYMENT_STATUSES = ['unpaid', 'awaiting_verification', 'paid', 'failed', 'refunded', 'partially_refunded'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const SORTS = {

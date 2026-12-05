@@ -41,6 +41,36 @@ const orderPaymentRule = {
   },
 };
 
+const returnRule = {
+  before: (req) => one('SELECT return_number FROM order_returns WHERE id = ?', [req.params.id]),
+  describe: (req, body, ctx) => {
+    const ref = ctx?.return_number || `#${req.params.id}`;
+    const b = req.body;
+    let summary = `Return ${ref} updated`;
+
+    if (b.action === 'approve') summary = `Return ${ref} approved`;
+    else if (b.action === 'reject') summary = `Return ${ref} rejected: ${b.note}`;
+    else if (b.action === 'receive') {
+      const restock = (b.dispositions || []).filter((d) => d.disposition === 'restock').length;
+      const discard = (b.dispositions || []).length - restock;
+      summary = `Return ${ref} received (${restock} item line(s) restocked, ${discard} discarded)`;
+    } else if (b.action === 'complete') {
+      summary =
+        b.resolution === 'refund'
+          ? `Return ${ref} completed: refunded ${Number(b.amount || 0).toFixed(2)}`
+          : `Return ${ref} completed: replacement`;
+    }
+
+    return {
+      action: 'return_update',
+      entityType: 'return',
+      entityId: Number(req.params.id),
+      summary,
+      details: { action: b.action },
+    };
+  },
+};
+
 // ---------- products and variants (mounted at /api/products, so req.path is relative) ----------
 const productRule = {
   before: async (req) => {
@@ -205,6 +235,7 @@ export const registerAuditHooks = (app) => {
   app.post('/api/auth/login', audit(loginRule));
   app.patch('/api/orders/:id/status', verifyToken, audit(orderStatusRule));
   app.patch('/api/orders/:id/payment', verifyToken, audit(orderPaymentRule));
+  app.patch('/api/returns/:id/status', verifyToken, audit(returnRule));
   app.use('/api/products', verifyToken, audit(productRule));
   app.use('/api/staff', verifyToken, audit(staffRule));
   app.post('/api/categories', verifyToken, audit(categoryRule));

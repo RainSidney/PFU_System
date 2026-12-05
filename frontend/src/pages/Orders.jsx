@@ -19,6 +19,7 @@ const PAYMENT_LABEL = {
     paid: 'Paid',
     failed: 'Failed',
     refunded: 'Refunded',
+    partially_refunded: 'Partially refunded',
 };
 
 const PAYMENT_TEXT = {
@@ -27,6 +28,7 @@ const PAYMENT_TEXT = {
     paid: 'text-green-700',
     failed: 'text-red-700',
     refunded: 'text-gray-500',
+    partially_refunded: 'text-orange-700',
 };
 
 const defaultFilters = {

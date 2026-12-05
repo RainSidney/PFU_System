@@ -22,6 +22,7 @@ const REPORTS = {
       { key: 'payment_status', label: 'Payment status' },
       { key: 'units', label: 'Units' },
       { key: 'total', label: 'Total' },
+      { key: 'refunded', label: 'Refunded' },
       { key: 'handled_by', label: 'Handled by' },
     ],
     run: async (from, to) => {
@@ -30,7 +31,7 @@ const REPORTS = {
                 DATE_FORMAT(o.created_at, '%Y-%m-%d %H:%i') AS placed_at,
                 CONCAT(c.first_name, ' ', c.last_name) AS customer, c.email,
                 o.status, o.payment_method, o.payment_status,
-                COALESCE(SUM(oi.quantity), 0) AS units, o.total_amount AS total,
+                COALESCE(SUM(oi.quantity), 0) AS units, o.total_amount AS total, o.refunded_amount AS refunded,
                 CONCAT_WS(' ', u.first_name, u.last_name) AS handled_by
          FROM orders o
          JOIN customers c ON c.id = o.customers_id
@@ -42,7 +43,7 @@ const REPORTS = {
          LIMIT ${MAX_ROWS}`,
         [`${from} 00:00:00`, to]
       );
-      return rows.map((r) => ({ ...r, units: Number(r.units), total: money(r.total) }));
+      return rows.map((r) => ({ ...r, units: Number(r.units), total: money(r.total), refunded: money(r.refunded) }));
     },
   },
 

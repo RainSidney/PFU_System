@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router';
 import api from '../api/client';
 import { Spinner, ErrorMessage, Notice, ProductImage, Field, inputClass, btnPrimary, btnSecondary } from '../components/ui';
 import { formatPrice, formatDate, getErrorMessage, paymentLabel, statusLabel, statusStyles } from '../utils/format';
+import { RETURN_REASON_LABEL, returnStatusInfo } from '../utils/returns';
 
 const STEPS = ['pending', 'confirmed', 'packed', 'shipped', 'completed'];
 
@@ -13,6 +14,7 @@ const paymentText = (order) => {
   }
   if (order.payment_status === 'awaiting_verification') return 'Verifying your payment';
   if (order.payment_status === 'refunded') return 'Refunded';
+  if (order.payment_status === 'partially_refunded') return 'Partially refunded';
   if (order.payment_status === 'failed') return 'Payment failed';
   return order.payment_method === 'cod' ? 'To be paid on delivery' : 'Waiting for payment';
 };
@@ -21,12 +23,14 @@ export default function OrderPage() {
   const { orderNumber } = useParams();
   const location = useLocation();
   const justPlaced = Boolean(location.state?.placed);
+  const justRequestedReturn = Boolean(location.state?.returnRequested);
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [reference, setReference] = useState('');
+  const [returnInfo, setReturnInfo] = useState(null);
 
   const load = () =>
     api
@@ -39,6 +43,34 @@ export default function OrderPage() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderNumber]);
+
+  const loadReturns = () =>
+    api
+      .get(`/customer/orders/${orderNumber}/returns`)
+      .then((res) => setReturnInfo(res.data))
+      .catch(() => setReturnInfo(null));
+
+  // Returns only make sense once the order was delivered
+  useEffect(() => {
+    if (order?.status !== 'completed') {
+      setReturnInfo(null);
+      return;
+    }
+    loadReturns();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order?.status, orderNumber]);
+
+  const cancelReturn = async (returnNumber) => {
+    if (!window.confirm('Cancel this return request?')) return;
+    setError('');
+    try {
+      await api.post(`/customer/returns/${returnNumber}/cancel`);
+      setNotice('Your return request was cancelled.');
+      loadReturns();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  };
 
   const cancel = async () => {
     if (!window.confirm('Cancel this order?')) return;
@@ -91,6 +123,9 @@ export default function OrderPage() {
 
       <ErrorMessage>{error}</ErrorMessage>
       <Notice>{notice}</Notice>
+      {justRequestedReturn && (
+        <Notice>Your return request was sent. We will email you once we have reviewed it.</Notice>
+      )}
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -185,8 +220,57 @@ export default function OrderPage() {
         </div>
       </div>
 
+      {returnInfo && (returnInfo.returns.length > 0 || returnInfo.eligible || order.status === 'completed') && (
+        <section className="mb-6">
+          <h2 className="mb-2 font-semibold">Returns</h2>
+
+          {returnInfo.eligible && (
+            <p className="mb-3 text-sm text-neutral-600">
+              Something wrong with your order? You can request a return until {formatDate(`${returnInfo.window_ends}T00:00:00`)}.
+            </p>
+          )}
+          {!returnInfo.eligible && returnInfo.returns.length === 0 && (
+            <p className="mb-3 text-sm text-neutral-500">{returnInfo.reason}</p>
+          )}
+
+          <div className="space-y-3">
+            {returnInfo.returns.map((r) => {
+              const info = returnStatusInfo[r.status];
+              return (
+                <div key={r.id} className="rounded border bg-white p-3 text-sm">
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-medium">{r.return_number}</p>
+                    <span className={`rounded-full px-2 py-0.5 text-xs ${info.style}`}>{info.label}</span>
+                  </div>
+                  <p className="text-neutral-600">
+                    {RETURN_REASON_LABEL[r.reason] || r.reason}:{' '}
+                    {r.items.map((i) => `${i.product_name} (${i.variant_label}) x ${i.quantity}`).join(', ')}
+                  </p>
+                  <p className="mt-1 text-neutral-500">{info.text(r)}</p>
+                  {r.status === 'approved' && returnInfo.instructions && (
+                    <p className="mt-2 whitespace-pre-line rounded bg-yellow-50 p-2 text-xs text-neutral-700">
+                      {returnInfo.instructions}
+                      {'\n'}Return number: {r.return_number}
+                    </p>
+                  )}
+                  {r.staff_note && <p className="mt-1 text-xs text-neutral-600">Note from the shop: {r.staff_note}</p>}
+                  {r.status === 'requested' && (
+                    <button onClick={() => cancelReturn(r.return_number)} className="mt-2 text-xs text-red-700 underline">
+                      Cancel request
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       <div className="flex gap-3">
         <Link to="/account/orders" className={btnSecondary}>All orders</Link>
+        {returnInfo?.eligible && (
+          <Link to={`/account/orders/${orderNumber}/return`} className={btnPrimary}>Request a return</Link>
+        )}
         {order.status === 'pending' && (
           <button onClick={cancel} className="rounded border border-red-300 px-5 py-2.5 text-red-700 hover:bg-red-50">
             Cancel order

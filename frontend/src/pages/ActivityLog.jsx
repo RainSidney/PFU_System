@@ -17,6 +17,7 @@ const ACTIONS = {
   staff_password_reset: ['Password reset', 'bg-purple-100 text-purple-700'],
   category_create: ['Category added', 'bg-green-100 text-green-700'],
   order_payment: ['Payment', 'bg-emerald-100 text-emerald-700'],
+  return_update: ['Return', 'bg-orange-100 text-orange-800'],
 };
 
 const ENTITIES = [
@@ -27,6 +28,7 @@ const ENTITIES = [
   { value: 'staff', label: 'Staff accounts' },
   { value: 'category', label: 'Categories' },
   { value: 'user', label: 'Logins' },
+  { value: 'return', label: 'Returns' },
 ];
 
 const defaults = { q: '', user: 'all', entity: 'all', from: '', to: '' };

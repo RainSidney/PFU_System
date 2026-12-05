@@ -1,5 +1,5 @@
 import { db } from '../config/db.js';
-import { REVENUE_FILTER, REVENUE_DATE } from '../services/revenue.js';
+import { REVENUE_FILTER, REVENUE_DATE, REVENUE_AMOUNT } from '../services/revenue.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -47,15 +47,15 @@ export const getDashboard = async (req, res) => {
       db.query(
         `SELECT COUNT(*) AS total,
                 COALESCE(SUM(o.status = 'pending'), 0) AS pending,
-                COALESCE(SUM(CASE WHEN ${REVENUE_FILTER} THEN o.total_amount ELSE 0 END), 0) AS revenue
+                COALESCE(SUM(CASE WHEN ${REVENUE_FILTER} THEN ${REVENUE_AMOUNT} ELSE 0 END), 0) AS revenue
          FROM orders o`
       ),
       db.query('SELECT COUNT(*) AS total FROM customers'),
 
       // revenue: last 30 days vs the 30 days before
       db.query(
-        `SELECT COALESCE(SUM(CASE WHEN ${REVENUE_DATE} >= ? THEN o.total_amount END), 0) AS current_30,
-                COALESCE(SUM(CASE WHEN ${REVENUE_DATE} >= ? AND ${REVENUE_DATE} < ? THEN o.total_amount END), 0) AS previous_30
+        `SELECT COALESCE(SUM(CASE WHEN ${REVENUE_DATE} >= ? THEN ${REVENUE_AMOUNT} END), 0) AS current_30,
+                COALESCE(SUM(CASE WHEN ${REVENUE_DATE} >= ? AND ${REVENUE_DATE} < ? THEN ${REVENUE_AMOUNT} END), 0) AS previous_30
          FROM orders o
          WHERE ${REVENUE_FILTER}`,
         [since30, since60, since30]
@@ -194,7 +194,7 @@ export const getSales = async (req, res) => {
     const buckets = buildBuckets(group, periods);
 
     const [rows] = await db.query(
-      `SELECT ${sql} AS bucket, SUM(o.total_amount) AS revenue, COUNT(*) AS orders
+      `SELECT ${sql} AS bucket, SUM(${REVENUE_AMOUNT}) AS revenue, COUNT(*) AS orders
        FROM orders o
        WHERE ${REVENUE_FILTER} AND ${REVENUE_DATE} >= ?
        GROUP BY bucket

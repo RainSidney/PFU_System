@@ -1,7 +1,7 @@
 import { db } from '../config/db.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const ENTITIES = ['order', 'product', 'variant', 'staff', 'category', 'user'];
+const ENTITIES = ['order', 'return', 'product', 'variant', 'staff', 'category', 'user'];
 
 const parseDetails = (d) => {
   if (!d) return null;
@@ -89,6 +89,20 @@ export const orderHistory = async (req, res) => {
   try {
     const [rows] = await db.query(
       `${SELECT} WHERE a.entity_type = 'order' AND a.entity_id = ? ORDER BY a.created_at DESC, a.id DESC LIMIT 100`,
+      [Number(req.params.id)]
+    );
+    res.json(rows.map(shape));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// Staff and admin: GET /api/activity/return/:id  (who handled this return, newest first)
+export const returnHistory = async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `${SELECT} WHERE a.entity_type = 'return' AND a.entity_id = ? ORDER BY a.created_at DESC, a.id DESC LIMIT 100`,
       [Number(req.params.id)]
     );
     res.json(rows.map(shape));

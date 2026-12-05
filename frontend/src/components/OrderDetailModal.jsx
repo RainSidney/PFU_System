@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import api from '../api/axios';
 import { formatPrice, statusStyles } from '../utils/format';
+import { Link } from 'react-router';
 import OrderHistory from './OrderHistory';
+import { REASON_LABEL, RETURN_STATUS_LABEL, RETURN_STATUS_STYLE } from '../utils/returns';
 
 const NEXT = {
     pending: ['confirmed', 'cancelled'],
@@ -25,6 +27,7 @@ const PAYMENT_LABEL = {
     paid: 'Paid',
     failed: 'Failed',
     refunded: 'Refunded',
+    partially_refunded: 'Partially refunded',
 };
 
 const PAYMENT_STYLE = {
@@ -33,6 +36,7 @@ const PAYMENT_STYLE = {
     paid: 'bg-green-100 text-green-800',
     failed: 'bg-red-100 text-red-700',
     refunded: 'bg-gray-200 text-gray-700',
+    partially_refunded: 'bg-orange-100 text-orange-800',
 };
 
 const actionButtonStyle = (nextStatus) => {
@@ -154,7 +158,7 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }) {
                 ? 'Cancelled after payment. Refund the customer, then click "Mark as refunded".'
                 : '';
         }
-        if (order.payment_status === 'paid' || order.payment_status === 'refunded') return '';
+        if (['paid', 'refunded', 'partially_refunded'].includes(order.payment_status)) return '';
         if (isCod) {
             return order.status === 'pending'
                 ? 'Cash on delivery: confirm the order first. The cash is collected when the parcel is delivered.'
@@ -307,6 +311,11 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }) {
                                     {order.paid_by_name ? ` by ${order.paid_by_name}` : ''}
                                 </p>
                             )}
+                            {Number(order.refunded_amount) > 0 && (
+                                <p className="text-gray-700">
+                                    <span className="font-medium">Refunded so far:</span> {formatPrice(order.refunded_amount)}
+                                </p>
+                            )}
                             {paymentHint() && <p className="mt-2 text-xs text-gray-500">{paymentHint()}</p>}
 
                             {(canReceive || canRefund) && (
@@ -334,6 +343,33 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }) {
                                 </div>
                             )}
                         </div>
+
+                        {/* Returns */}
+                        {order.returns && order.returns.length > 0 && (
+                            <div className="rounded border border-black/30 p-3 text-sm">
+                                <h3 className="mb-2 font-semibold text-gray-800">Returns</h3>
+                                <ul className="space-y-2">
+                                    {order.returns.map((r) => (
+                                        <li key={r.id} className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-gray-700">
+                                                {r.return_number || `#${r.id}`} · {REASON_LABEL[r.reason] || r.reason}
+                                                {r.status === 'completed' && r.resolution === 'refund'
+                                                    ? ` · refunded ${formatPrice(r.refund_amount)}`
+                                                    : ''}
+                                            </span>
+                                            <span className="flex items-center gap-2">
+                                                <span className={`rounded-full px-2 py-0.5 text-xs ${RETURN_STATUS_STYLE[r.status] || 'bg-gray-100 text-gray-700'}`}>
+                                                    {RETURN_STATUS_LABEL[r.status] || r.status}
+                                                </span>
+                                                <Link to={`/returns?open=${r.id}`} className="text-xs text-blue-600 underline">
+                                                    Open
+                                                </Link>
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
 
                         {/* Who changed what */}
                         <OrderHistory orderId={order.id} refreshKey={`${order.status}-${order.payment_status}`} />
