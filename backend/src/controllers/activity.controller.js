@@ -1,7 +1,7 @@
 import { db } from '../config/db.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const ENTITIES = ['order', 'return', 'product', 'variant', 'staff', 'category', 'user'];
+const ENTITIES = ['order', 'return', 'review', 'product', 'variant', 'staff', 'category', 'user'];
 
 const parseDetails = (d) => {
   if (!d) return null;

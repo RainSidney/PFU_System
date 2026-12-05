@@ -3,6 +3,7 @@ import api from '../api/axios';
 import { formatPrice } from '../utils/format';
 import { REASON_LABEL, RETURN_STATUS_LABEL, RETURN_STATUS_STYLE } from '../utils/returns';
 import ReturnHistory from './ReturnHistory';
+import AuthImage from './AuthImage';
 
 const PAYMENT_LABEL = {
     unpaid: 'Unpaid',
@@ -25,6 +26,7 @@ export default function ReturnDetailModal({ returnId, onClose, onUpdated }) {
     const [dispositions, setDispositions] = useState({});
     const [resolution, setResolution] = useState('refund');
     const [amount, setAmount] = useState('');
+    const [viewer, setViewer] = useState(null); // path of the photo shown full size
 
     const load = async () => {
         try {
@@ -164,6 +166,28 @@ export default function ReturnDetailModal({ returnId, onClose, onUpdated }) {
                                 </p>
                             )}
                         </div>
+
+                        {/* Photos from the customer */}
+                        {ret.images && ret.images.length > 0 && (
+                            <div className="rounded border border-black/30 p-3">
+                                <h3 className="mb-2 text-sm font-semibold text-gray-800">
+                                    Photos from the customer ({ret.images.length})
+                                </h3>
+                                <div className="flex flex-wrap gap-2">
+                                    {ret.images.map((img) => (
+                                        <button
+                                            key={img.id}
+                                            type="button"
+                                            onClick={() => setViewer(img.path)}
+                                            className="overflow-hidden rounded border border-black/30 hover:opacity-80"
+                                            aria-label="View photo"
+                                        >
+                                            <AuthImage path={img.path} alt="Return photo" className="h-20 w-20 object-cover" />
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
 
                         {/* Items */}
                         <div className="overflow-x-auto rounded border border-black/30">
@@ -356,6 +380,15 @@ export default function ReturnDetailModal({ returnId, onClose, onUpdated }) {
                     </div>
                 )}
             </div>
+
+            {viewer && (
+                <div
+                    className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4"
+                    onClick={() => setViewer(null)}
+                >
+                    <AuthImage path={viewer} alt="Return photo" className="max-h-[90vh] max-w-[90vw] rounded" />
+                </div>
+            )}
         </div>
     );
 }

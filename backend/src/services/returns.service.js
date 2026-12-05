@@ -67,7 +67,7 @@ export const loadOrderReturnInfo = async (conn, orderNumber, customerId, { lock 
   return { order, days, settings, items, eligible, reason };
 };
 
-export const createReturn = async ({ customer, orderNumber, reason, details, items }) => {
+export const createReturn = async ({ customer, orderNumber, reason, details, items, files = [] }) => {
   const conn = await db.getConnection();
 
   try {
@@ -102,6 +102,13 @@ export const createReturn = async ({ customer, orderNumber, reason, details, ite
       'INSERT INTO order_return_items (return_id, order_item_id, variant_id, quantity) VALUES ?',
       [items.map((it) => [returnId, it.orderItemId, byId.get(it.orderItemId).variant_id, it.quantity])]
     );
+
+    // Photos arrive with the request and are saved in the same transaction
+    if (files.length > 0) {
+      await conn.query('INSERT INTO order_return_images (return_id, filename) VALUES ?', [
+        files.map((f) => [returnId, f.filename]),
+      ]);
+    }
 
     await conn.commit();
 

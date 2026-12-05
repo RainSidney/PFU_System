@@ -253,6 +253,11 @@ export default function OrderPage() {
                       {'\n'}Return number: {r.return_number}
                     </p>
                   )}
+                  {r.photo_count > 0 && (
+                    <p className="mt-1 text-xs text-neutral-500">
+                      {r.photo_count} photo{r.photo_count === 1 ? '' : 's'} attached
+                    </p>
+                  )}
                   {r.staff_note && <p className="mt-1 text-xs text-neutral-600">Note from the shop: {r.staff_note}</p>}
                   {r.status === 'requested' && (
                     <button onClick={() => cancelReturn(r.return_number)} className="mt-2 text-xs text-red-700 underline">

@@ -7,6 +7,7 @@ import ProductCard from '../components/ProductCard';
 import { Spinner, ErrorMessage, ProductImage, btnPrimary, btnSecondary } from '../components/ui';
 import { formatPrice, getErrorMessage } from '../utils/format';
 import { sortApparelSizes } from '../pages/Shop';
+import ProductReviews from '../components/ProductReviews';
 
 export default function Product() {
   const { id } = useParams();
@@ -248,7 +249,7 @@ export default function Product() {
           )}
         </div>
       </div>
-
+      <ProductReviews productId={product.id} />
       {product.related.length > 0 && (
         <section className="mt-16">
           <h2 className="mb-4 text-xl font-semibold">You may also like</h2>

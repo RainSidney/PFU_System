@@ -71,6 +71,27 @@ const returnRule = {
   },
 };
 
+const reviewRule = {
+  before: (req) =>
+    one(
+      'SELECT r.rating, p.product_name FROM product_reviews r JOIN products p ON p.id = r.product_id WHERE r.id = ?',
+      [req.params.id]
+    ),
+  describe: (req, body, ctx) => {
+    const what = `review on "${ctx?.product_name || 'a product'}"`;
+    if (req.method === 'DELETE') {
+      return { action: 'review_delete', entityType: 'review', entityId: Number(req.params.id), summary: `Deleted a ${what}` };
+    }
+    return {
+      action: 'review_update',
+      entityType: 'review',
+      entityId: Number(req.params.id),
+      summary: `${req.body.status === 'hidden' ? 'Hid' : 'Showed'} a ${what}${req.body.note ? `: ${req.body.note}` : ''}`,
+      details: { status: req.body.status },
+    };
+  },
+};
+
 // ---------- products and variants (mounted at /api/products, so req.path is relative) ----------
 const productRule = {
   before: async (req) => {
@@ -236,6 +257,8 @@ export const registerAuditHooks = (app) => {
   app.patch('/api/orders/:id/status', verifyToken, audit(orderStatusRule));
   app.patch('/api/orders/:id/payment', verifyToken, audit(orderPaymentRule));
   app.patch('/api/returns/:id/status', verifyToken, audit(returnRule));
+  app.patch('/api/reviews/:id', verifyToken, audit(reviewRule));
+  app.delete('/api/reviews/:id', verifyToken, audit(reviewRule));
   app.use('/api/products', verifyToken, audit(productRule));
   app.use('/api/staff', verifyToken, audit(staffRule));
   app.post('/api/categories', verifyToken, audit(categoryRule));

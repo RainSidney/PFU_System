@@ -4,6 +4,7 @@ import api from '../api/client';
 import { Spinner, ErrorMessage, ProductImage, Field, inputClass, btnPrimary, btnSecondary } from '../components/ui';
 import { formatDate, getErrorMessage } from '../utils/format';
 import { RETURN_REASONS } from '../utils/returns';
+import PhotoPicker from '../components/PhotoPicker';
 
 export default function ReturnRequest() {
   const { orderNumber } = useParams();
@@ -16,6 +17,7 @@ export default function ReturnRequest() {
   const [quantities, setQuantities] = useState({}); // order_item_id -> how many to return (0 = not selected)
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
+  const [photos, setPhotos] = useState([]);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -64,11 +66,16 @@ export default function ReturnRequest() {
 
     setSubmitting(true);
     try {
-      await api.post(`/customer/orders/${orderNumber}/returns`, {
-        reason,
-        details: details.trim() || undefined,
-        items: selected.map((i) => ({ orderItemId: i.order_item_id, quantity: quantities[i.order_item_id] })),
-      });
+      const data = new FormData();
+      data.append('reason', reason);
+      if (details.trim()) data.append('details', details.trim());
+      data.append(
+        'items',
+        JSON.stringify(selected.map((i) => ({ orderItemId: i.order_item_id, quantity: quantities[i.order_item_id] })))
+      );
+      photos.forEach((p) => data.append('photos', p.file));
+
+      await api.post(`/customer/orders/${orderNumber}/returns`, data);
       navigate(`/account/orders/${orderNumber}`, { replace: true, state: { returnRequested: true } });
     } catch (err) {
       setError(getErrorMessage(err));
@@ -143,6 +150,14 @@ export default function ReturnRequest() {
               required={reason === 'other'}
             />
           </Field>
+        </section>
+
+        <section>
+          <h2 className="mb-1 font-semibold">3. Photos (optional)</h2>
+          <p className="mb-3 text-sm text-neutral-500">
+            Clear photos of the item and the problem help us approve your return faster.
+          </p>
+          <PhotoPicker files={photos} onChange={setPhotos} max={5} />
         </section>
 
         <p className="text-xs text-neutral-500">

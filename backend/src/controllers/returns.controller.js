@@ -1,5 +1,7 @@
 import { db } from '../config/db.js';
+import path from 'path';
 import { sendMail } from '../services/email.js';
+import { RETURN_DIR } from '../config/uploadDirs.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES = ['requested', 'approved', 'received', 'completed', 'rejected', 'cancelled'];
@@ -96,6 +98,8 @@ export const getReturn = async (req, res) => {
       [id]
     );
 
+    const [images] = await db.query('SELECT id FROM order_return_images WHERE return_id = ? ORDER BY id', [id]);
+
     const itemsValue = items.reduce((sum, i) => sum + cents(i.unit_price) * Number(i.quantity), 0) / 100;
     const remaining = (cents(r.total_amount) - cents(r.refunded_amount)) / 100;
 
@@ -123,6 +127,7 @@ export const getReturn = async (req, res) => {
       },
       customer: { name: r.customer_name, email: r.customer_email, phone: r.customer_phone },
       items: items.map((i) => ({ ...i, quantity: Number(i.quantity), unit_price: Number(i.unit_price) })),
+      images: images.map((i) => ({ id: i.id, path: `/returns/${id}/images/${i.id}/file` })),
       items_value: itemsValue,
       refundable_remaining: remaining,
     });
@@ -270,5 +275,25 @@ export const updateReturn = async (req, res) => {
     res.status(500).json({ message: 'Server error' });
   } finally {
     conn.release();
+  }
+};
+
+// ---------- GET /api/returns/:id/images/:imageId/file  (staff and admin) ----------
+// The photos are not in a public folder: this is the only way to open them.
+export const sendReturnImage = async (req, res) => {
+  try {
+    const [rows] = await db.query('SELECT filename FROM order_return_images WHERE id = ? AND return_id = ?', [
+      Number(req.params.imageId),
+      Number(req.params.id),
+    ]);
+    if (!rows[0]) return res.status(404).json({ message: 'Photo not found' });
+
+    res.set('Cache-Control', 'private, max-age=3600');
+    res.sendFile(path.join(RETURN_DIR, path.basename(rows[0].filename)), (err) => {
+      if (err && !res.headersSent) res.status(404).json({ message: 'The photo file is missing' });
+    });
+  } catch (err) {
+    console.error(err);
+    if (!res.headersSent) res.status(500).json({ message: 'Server error' });
   }
 };

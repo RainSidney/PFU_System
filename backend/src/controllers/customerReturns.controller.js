@@ -9,7 +9,8 @@ export const getOrderReturns = async (req, res) => {
     const info = await loadOrderReturnInfo(db, req.params.orderNumber, req.customer.id);
 
     const [returns] = await db.query(
-      `SELECT id, return_number, status, reason, details, resolution, staff_note, refund_amount, created_at
+      `SELECT id, return_number, status, reason, details, resolution, staff_note, refund_amount, created_at,
+              (SELECT COUNT(*) FROM order_return_images x WHERE x.return_id = order_returns.id) AS photo_count
        FROM order_returns WHERE order_id = ? ORDER BY id DESC`,
       [info.order.id]
     );
@@ -48,6 +49,7 @@ export const getOrderReturns = async (req, res) => {
       returns: returns.map((r) => ({
         ...r,
         refund_amount: Number(r.refund_amount),
+        photo_count: Number(r.photo_count),
         items: itemsByReturn[r.id] || [],
       })),
     });
@@ -66,6 +68,7 @@ export const requestReturn = async (req, res) => {
       reason,
       details,
       items,
+      files: req.files || [],
     });
     res.status(201).json({ return_number: returnNumber, message: 'Your return request was sent' });
   } catch (err) {
