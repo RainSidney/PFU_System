@@ -97,8 +97,11 @@ export const getOrder = async (req, res) => {
     if (!order) throw new HttpError(404, 'Order not found');
 
     const [items] = await db.query(
-      `SELECT product_id, product_name, variant_label, image_url, quantity, unit_price, line_total
-       FROM order_items WHERE order_id = ? ORDER BY id`,
+      `SELECT v.product_id, oi.product_name, oi.variant_label, oi.image_url,
+              oi.quantity, oi.unit_price, oi.line_total
+       FROM order_items oi
+       LEFT JOIN product_variants v ON v.id = oi.variant_id
+       WHERE oi.order_id = ? ORDER BY oi.id`,
       [order.id]
     );
 
