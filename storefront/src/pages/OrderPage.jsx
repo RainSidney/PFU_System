@@ -196,6 +196,14 @@ export default function OrderPage() {
               <div className="flex-1 text-sm">
                 <p className="font-medium">{it.product_name}</p>
                 <p className="text-neutral-500">{it.variant_label} x {it.quantity}</p>
+                {order.status === 'completed' && it.product_id && (
+                  <Link
+                    to={`/product/${it.product_id}#reviews`}
+                    className="mt-1 inline-block text-xs font-medium text-neutral-900 underline"
+                  >
+                    Write a review
+                  </Link>
+                )}
               </div>
               <p className="text-sm">{formatPrice(it.line_total)}</p>
             </li>

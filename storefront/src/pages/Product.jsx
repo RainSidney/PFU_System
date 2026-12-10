@@ -56,6 +56,12 @@ export default function Product() {
   const images = Array.isArray(product?.images) ? product.images : [];
   const orderedSizes = useMemo(() => sortApparelSizes(product?.sizes || []), [product?.sizes]);
 
+  // Coming from "Write a review" on an order: jump to the reviews section.
+  useEffect(() => {
+    if (!product || window.location.hash !== '#reviews') return;
+    document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [product]);
+
   // Automatically slide through product images on the product page
   useEffect(() => {
     if (galleryPaused || images.length <= 1) return;

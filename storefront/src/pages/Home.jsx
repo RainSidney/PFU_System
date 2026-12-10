@@ -100,11 +100,6 @@ const getProductCover = (product) => {
   return null;
 };
 
-const formatCount = (value) => {
-  const n = Number(value);
-  return Number.isFinite(n) ? n.toLocaleString() : '0';
-};
-
 // Automatically adapts Bento spans so every category count forms a tight, squared-off bento without gaps
 // Mobile keeps a true 2-column bento; md+ keeps the original 4-column composition
 const getBentoTileSpan = (index, total) => {
@@ -257,24 +252,6 @@ export default function Home() {
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [visitStats, setVisitStats] = useState(null);
-
-  useEffect(() => {
-    let active = true;
-
-    api
-      .get('/store/visits')
-      .then((res) => {
-        if (active) setVisitStats(res.data);
-      })
-      .catch(() => {
-        // The counter is decorative; hide it if analytics is unavailable.
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -416,22 +393,6 @@ export default function Home() {
             </div>
           );
         })}
-
-        {/* Live site visit counter */}
-        {visitStats && Number(visitStats.total_visits) > 0 && (
-          <div className="absolute top-4 right-4 z-20 sm:top-6 sm:right-8">
-            <span
-              title={`${formatCount(visitStats.today_visits)} visits today · ${formatCount(visitStats.unique_visitors)} unique visitors`}
-              className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/40 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-white backdrop-blur-sm sm:text-xs"
-            >
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-              </span>
-              {formatCount(visitStats.total_visits)} visits
-            </span>
-          </div>
-        )}
 
         {/* Positioned Overlay Text & Actions */}
         <div className={`relative z-20 mx-auto flex h-full w-full max-w-7xl flex-col ${placementClass}`}>

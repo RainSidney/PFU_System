@@ -21,7 +21,7 @@ const esc = (s) =>
 const wrap = (title, body) =>
   `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#222">
      <h2>${title}</h2>${body}
-     <p style="color:#888;font-size:12px;margin-top:32px">PFU Clothing Line</p>
+     <p style="color:#888;font-size:12px;margin-top:32px">PrayForUs (PFU)</p>
    </div>`;
 
 // Never throws: a failed email must never break an order or a signup.
@@ -85,3 +85,75 @@ export const notifyContactMessage = ({ to, name, email, message }) =>
     subject: `New contact message from ${name}`,
     text: `From: ${name} <${email}>\n\n${message}`,
   });
+
+// What each fulfilment step means to the customer. Anything not listed here is
+// internal only and never emailed.
+const STATUS_COPY = {
+  confirmed: {
+    subject: 'is confirmed',
+    title: 'Your order is confirmed',
+    body: 'We have your order and are preparing it for packing.',
+  },
+  packed: {
+    subject: 'is packed',
+    title: 'Your order is packed',
+    body: 'Your order is packed and waiting to be handed to the courier.',
+  },
+  shipped: {
+    subject: 'has shipped',
+    title: 'Your order is on its way',
+    body: 'Your order has been handed to the courier and is on its way to you.',
+  },
+  completed: {
+    subject: 'is complete',
+    title: 'Your order is complete',
+    body: 'Your order is complete. Thank you for shopping with PrayForUs.',
+  },
+  cancelled: {
+    subject: 'was cancelled',
+    title: 'Your order was cancelled',
+    body: 'Your order was cancelled.',
+  },
+};
+
+// One email per fulfilment step the customer cares about.
+// Sent after the database transaction commits, so a mail failure can never
+// undo a status change (sendMail never throws).
+export const sendOrderStatusEmail = ({ customer, order, status }) => {
+  const copy = STATUS_COPY[status];
+  if (!copy || !customer?.email) return;
+
+  const link = `${storeUrl()}/account/orders/${order.order_number}`;
+  const extra = [];
+
+  if (status === 'shipped' && order.tracking_number) {
+    extra.push(`Shipped via ${order.courier || 'courier'}. Tracking number: ${order.tracking_number}.`);
+  }
+  if (status === 'cancelled' && order.cancelled_reason) {
+    extra.push(`Reason: ${order.cancelled_reason}`);
+  }
+  if (status === 'cancelled') {
+    extra.push('If you already paid, we will process your refund.');
+  }
+  if (status === 'completed') {
+    extra.push('If you would like to, you can now leave a review for the items you received.');
+  }
+
+  const extraText = extra.length ? `\n\n${extra.join('\n')}` : '';
+  const extraHtml = extra.length
+    ? `<p>${extra.map((line) => esc(line)).join('<br>')}</p>`
+    : '';
+
+  return sendMail({
+    to: customer.email,
+    subject: `Order ${order.order_number} ${copy.subject}`,
+    text: `Hi ${customer.first_name},\n\n${copy.body}${extraText}\n\nOrder: ${order.order_number}\nView your order: ${link}`,
+    html: wrap(
+      `${copy.title}, ${esc(customer.first_name)}`,
+      `<p>Order <strong>${esc(order.order_number)}</strong></p>
+       <p>${esc(copy.body)}</p>
+       ${extraHtml}
+       <p><a href="${link}">View your order</a></p>`
+    ),
+  });
+};

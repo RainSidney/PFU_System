@@ -1,4 +1,5 @@
 import { db } from '../config/db.js';
+import { sendOrderStatusEmail } from '../services/email.js';
 
 // The fulfilment steps. Money is tracked separately in payment_status (see updateOrderPayment).
 const TRANSITIONS = {
@@ -157,6 +158,29 @@ export const updateOrderStatus = async (req, res) => {
     );
 
     await conn.commit();
+
+    // Tell the customer about the new step. Done after the commit: the status
+    // change must stand even if the mail server is down (sendMail never throws).
+    try {
+      const [info] = await db.query(
+        `SELECT o.order_number, o.courier, o.tracking_number, o.cancelled_reason,
+                c.email, c.first_name
+         FROM orders o
+         JOIN customers c ON c.id = o.customers_id
+         WHERE o.id = ?`,
+        [orderId]
+      );
+      if (info[0]) {
+        sendOrderStatusEmail({
+          customer: { email: info[0].email, first_name: info[0].first_name },
+          order: info[0],
+          status: newStatus,
+        });
+      }
+    } catch (mailErr) {
+      console.error('Order status email lookup failed:', mailErr.message);
+    }
+
     res.json({ message: 'Status updated' });
   } catch (err) {
     await conn.rollback();
