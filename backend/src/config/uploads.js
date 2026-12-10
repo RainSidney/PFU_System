@@ -9,17 +9,54 @@ export const PRODUCT_DIR = path.join(UPLOADS_ROOT, 'products');
 
 fs.mkdirSync(PRODUCT_DIR, { recursive: true });
 
-// The address browsers use to reach this API (images are served from /uploads on the same host)
-const publicBase = () =>
-  (process.env.PUBLIC_API_URL || `http://localhost:${process.env.PORT || 5000}`).replace(/\/$/, '');
+// Every origin that can point at this API's own uploads folder. Old rows may
+// still contain absolute URLs written by a previous deployment.
+const uploadOrigins = () => {
+  const base = (process.env.PUBLIC_API_URL || '').replace(/\/$/, '');
+  return [
+    base,
+    `http://localhost:${process.env.PORT || 5000}`,
+    `http://127.0.0.1:${process.env.PORT || 5000}`,
+  ].filter(Boolean);
+};
 
-export const publicUrlFor = (filename) => `${publicBase()}/uploads/products/${filename}`;
+const isOwnOrigin = (prefix) =>
+  prefix === '' ||
+  uploadOrigins().includes(prefix) ||
+  /^https?:\/\/(localhost|127\.0\.0\.1|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?$/i.test(prefix);
 
-// Turns a stored URL back into a file path, but ONLY when it points at our own uploads folder
+// True when the URL points inside THIS project's served uploads folder.
+export const ownsUploadUrl = (url) => {
+  const value = String(url || '');
+  const marker = value.indexOf('/uploads/');
+  return marker !== -1 && isOwnOrigin(value.slice(0, marker));
+};
+
+// Stored links can be absolute (localhost, an IP, an old domain) or relative.
+// Return our own upload links origin-relative so the same database works on
+// localhost, a Lightsail IP, or a real domain without rewriting any rows.
+export const publicMediaUrl = (url) => {
+  if (!url) return url;
+
+  const value = String(url);
+  const marker = value.indexOf('/uploads/');
+  if (marker === -1 || !isOwnOrigin(value.slice(0, marker))) return value;
+
+  return value.slice(marker);
+};
+
+// New files are stored relative to whichever host serves the application.
+export const publicUrlFor = (filename) => `/uploads/products/${filename}`;
+
+// Turns a stored URL back into a file path, but ONLY when it points at our own
+// products uploads folder.
 const localPathFor = (url) => {
-  const prefix = `${publicBase()}/uploads/products/`;
-  if (!url || !url.startsWith(prefix)) return null;
-  return path.join(PRODUCT_DIR, path.basename(url.slice(prefix.length)));
+  const value = String(url || '');
+  const marker = '/uploads/products/';
+  const markerAt = value.indexOf(marker);
+  if (markerAt === -1 || !isOwnOrigin(value.slice(0, markerAt))) return null;
+
+  return path.join(PRODUCT_DIR, path.basename(value.slice(markerAt + marker.length)));
 };
 
 export const removeLocalFile = async (url) => {

@@ -40,7 +40,7 @@ export default function Login() {
             {/* Left Side: Looping Video */}
             <div className="relative hidden h-full w-full overflow-hidden bg-black lg:block">
                 <video
-                    src="/videos/pfuLoginTeaser.mp4"
+                    src={`${import.meta.env.BASE_URL}videos/pfuLoginTeaser.mp4`}
                     autoPlay
                     loop
                     muted
@@ -53,7 +53,7 @@ export default function Login() {
             <div className="flex items-center justify-center p-6">
                 <div className="relative w-full max-w-sm">
                     <img
-                        src="/images/pfunamedlogo.png"
+                        src={`${import.meta.env.BASE_URL}images/pfunamedlogo.png`}
                         alt="PFU Named Logo"
                         className="absolute bottom-full left-1/2 mb-10 h-24 w-auto max-w-xs -translate-x-1/2 object-contain"
                     />

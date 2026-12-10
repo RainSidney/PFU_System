@@ -17,9 +17,15 @@ export const verifyAccessToken = (token) => {
 export const randomToken = () => crypto.randomBytes(32).toString('hex');
 export const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
+const secureCookies = () => {
+  if (process.env.COOKIE_SECURE === 'true') return true;
+  if (process.env.COOKIE_SECURE === 'false') return false;
+  return process.env.NODE_ENV === 'production';
+};
+
 const cookieBase = () => ({
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
+  secure: secureCookies(),
   sameSite: process.env.COOKIE_SAMESITE || 'lax',
 });
 

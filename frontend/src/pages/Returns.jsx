@@ -5,6 +5,7 @@ import { formatPrice } from '../utils/format';
 import { FilterBar, SearchField, SelectField, DateField } from '../components/filters';
 import ReturnDetailModal from '../components/ReturnDetailModal';
 import { REASON_LABEL, RETURN_STATUS_LABEL, RETURN_STATUS_STYLE } from '../utils/returns';
+import { IconEye } from '../components/DashIcons';
 
 const defaultFilters = { q: '', status: 'all', reason: 'all', from: '', to: '' };
 
@@ -108,7 +109,11 @@ export default function Returns() {
                             </tr>
                         ) : returns.length > 0 ? (
                             returns.map((r) => (
-                                <tr key={r.id} className="border-t border-black/30 hover:bg-gray-50">
+                                <tr
+                                    key={r.id}
+                                    onClick={() => setSelectedId(r.id)}
+                                    className="cursor-pointer border-t border-black/30 hover:bg-gray-50"
+                                >
                                     <td className="p-3 font-medium">{r.return_number || `#${r.id}`}</td>
                                     <td className="p-3">{r.order_ref}</td>
                                     <td className="p-3">{r.customer_name}</td>
@@ -130,10 +135,15 @@ export default function Returns() {
                                     <td className="p-3 text-right">
                                         <button
                                             type="button"
-                                            onClick={() => setSelectedId(r.id)}
-                                            className="rounded border px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setSelectedId(r.id);
+                                            }}
+                                            title="View return"
+                                            aria-label="View return"
+                                            className="p-1 text-gray-500 transition-colors hover:text-gray-700"
                                         >
-                                            View
+                                            <IconEye className="h-4 w-4" />
                                         </button>
                                     </td>
                                 </tr>

@@ -4,6 +4,8 @@ import {
   ResponsiveContainer,
   LineChart,
   Line,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -41,6 +43,11 @@ const axisLabel = (group, key) => {
   return new Date(`${key}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 };
 
+const formatCount = (value) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toLocaleString() : '0';
+};
+
 function Toggle({ options, value, onChange }) {
   return (
     <div className="inline-flex overflow-hidden rounded border text-sm">
@@ -72,6 +79,9 @@ export default function Dashboard() {
   const [best, setBest] = useState(null);
   const [bestError, setBestError] = useState('');
 
+  const [traffic, setTraffic] = useState(null);
+  const [trafficError, setTrafficError] = useState('');
+
   useEffect(() => {
     api
       .get('/dashboard')
@@ -100,12 +110,27 @@ export default function Dashboard() {
       .catch((err) => setBestError(getErrorMessage(err, 'Failed to load best sellers')));
   }, [by, range]);
 
+  useEffect(() => {
+    api
+      .get('/dashboard/visits', { params: { days: 14 } })
+      .then((res) => {
+        setTraffic(res.data);
+        setTrafficError('');
+      })
+      .catch((err) => setTrafficError(getErrorMessage(err, 'Failed to load site traffic')));
+  }, []);
+
   if (loading) return <p className="p-6">Loading dashboard...</p>;
   if (error) return <p className="p-6 text-red-600">{error}</p>;
 
   const { lowStockItems, recentOrders } = data;
   const chartData = (sales?.points || []).map((p) => ({ ...p, label: axisLabel(group, p.key) }));
   const groupHint = GROUPS.find((g) => g.value === group)?.hint;
+  const trafficData = (traffic?.points || []).map((p) => ({
+    ...p,
+    label: new Date(`${p.day}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+  }));
+  const trafficTotals = traffic?.totals;
 
   return (
     <div className="p-6">
@@ -223,6 +248,60 @@ export default function Dashboard() {
             </>
           )}
         </div>
+      </div>
+
+      {/* Site traffic (storefront visit counter) */}
+      <div className="mb-6 rounded-lg bg-white p-4 shadow">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="font-semibold">Site traffic</h2>
+            <p className="text-xs text-gray-500">Storefront visits · last 14 days</p>
+          </div>
+
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {[
+              { label: 'All-time visits', value: trafficTotals?.visits },
+              { label: 'Unique visitors', value: trafficTotals?.visitors },
+              { label: 'Visits today', value: trafficTotals?.today_visits },
+              { label: 'Visitors today', value: trafficTotals?.today_visitors },
+            ].map((item) => (
+              <div key={item.label}>
+                <p className="text-[11px] font-medium tracking-wide text-gray-500 uppercase">{item.label}</p>
+                <p className="text-xl font-bold text-gray-900">{formatCount(item.value)}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {trafficError ? (
+          <p className="text-sm text-red-600">{trafficError}</p>
+        ) : !traffic ? (
+          <p className="text-sm text-gray-500">Loading...</p>
+        ) : (
+          <>
+            <div className="mb-1 flex items-center gap-4 text-xs text-gray-500">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#586FFB]" /> Visits
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#16a34a]" /> Unique visitors
+              </span>
+            </div>
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart data={trafficData} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="label" interval="preserveStartEnd" minTickGap={20} />
+                <YAxis allowDecimals={false} />
+                <Tooltip
+                  formatter={(value, name) => [formatCount(value), name === 'visitors' ? 'Unique visitors' : 'Visits']}
+                  labelFormatter={(label) => label}
+                />
+                <Bar dataKey="visits" name="visits" fill="#586FFB" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="visitors" name="visitors" fill="#16a34a" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </>
+        )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">

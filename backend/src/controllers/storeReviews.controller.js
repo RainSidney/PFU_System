@@ -1,4 +1,5 @@
 import { db } from '../config/db.js';
+import { publicMediaUrl } from '../config/uploads.js';
 import { reviewUrlFor, removeReviewFile } from '../config/uploadDirs.js';
 import { sendError, HttpError } from '../utils/httpError.js';
 
@@ -15,7 +16,7 @@ const attachImages = async (reviews) => {
     [reviews.map((r) => r.id)]
   );
   return rows.reduce((acc, r) => {
-    (acc[r.review_id] ||= []).push(r.url);
+    (acc[r.review_id] ||= []).push(publicMediaUrl(r.url));
     return acc;
   }, {});
 };

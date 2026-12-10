@@ -30,6 +30,7 @@ import customerReturnRoutes from './routes/customerReturns.routes.js';
 import returnRoutes from './routes/returns.routes.js';
 import customerReviewRoutes from './routes/customerReviews.routes.js';
 import reviewRoutes from './routes/reviews.routes.js';
+import { ensureVisitsTable } from './services/visits.js';
 
 
 const app = express();
@@ -87,6 +88,9 @@ app.get('/api/db-test', async (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 startExpiryJob();
+await ensureVisitsTable().catch((err) =>
+    console.error('[visits] could not prepare site_visits table:', err.message)
+);
 app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
 });

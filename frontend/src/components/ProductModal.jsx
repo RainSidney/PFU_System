@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import api from '../api/axios';
 import CategoryCombobox from './CategoryCombobox';
 import ImageManager from './ImageManager';
+import { IconTrash } from './DashIcons';
 
 
 const emptyForm = {
@@ -324,15 +325,9 @@ export default function ProductModal({product, onClose, onSaved}) {
                                                 onClick={() => handleDeleteVariant(v, i)}
                                                 title="Delete variant"
                                                 aria-label="Delete variant"
-                                                className="rounded bg-red-400 p-1.5 text-white transition-colors hover:bg-red-700"
+                                                className="p-1 text-gray-500 transition-colors hover:text-red-600"
                                             >
-                                                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
-                                                    <path
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                                                    />
-                                                </svg>
+                                                <IconTrash className="h-4 w-4" />
                                             </button>
                                         )}
                                     </div>

@@ -1,4 +1,5 @@
 import { db } from '../config/db.js';
+import { publicMediaUrl } from '../config/uploads.js';
 import { getSettings } from '../services/settings.js';
 import { placeOrder, cancelPendingOrder } from '../services/orders.service.js';
 import { sendError, HttpError } from '../utils/httpError.js';
@@ -118,6 +119,7 @@ export const getOrder = async (req, res) => {
       total_amount: Number(order.total_amount),
       items: items.map((i) => ({
         ...i,
+        image_url: publicMediaUrl(i.image_url),
         unit_price: Number(i.unit_price),
         line_total: Number(i.line_total),
       })),

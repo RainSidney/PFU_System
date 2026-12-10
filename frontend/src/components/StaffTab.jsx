@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import api from '../api/axios';
 import { formatDateTime, getErrorMessage } from '../utils/format';
 import { FilterBar, SearchField, SelectField } from './filters';
+import { IconKey, IconPencil } from './DashIcons';
 
 const inputClass = 'w-full rounded border p-2';
 const defaults = { search: '', role: 'all', status: 'all', sort: 'newest' };
@@ -257,21 +258,15 @@ export default function StaffTab() {
                 </td>
                 <td className="p-3">{formatDateTime(s.last_login_at)}</td>
                 <td className="p-3">
-                  <div className="inline-flex items-center gap-1.5">
+                  <div className="inline-flex items-center gap-3">
                     <button
                       type="button"
                       onClick={() => setModal(s)}
                       title="Edit staff"
                       aria-label="Edit staff"
-                      className="rounded border border-gray-200 p-1.5 text-[#586FFB] transition-colors hover:bg-[#586FFB]/10"
+                      className="p-1 text-gray-500 transition-colors hover:text-gray-700"
                     >
-                      <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                        />
-                      </svg>
+                      <IconPencil className="h-4 w-4" />
                     </button>
 
                     <button
@@ -279,15 +274,9 @@ export default function StaffTab() {
                       onClick={() => resetPassword(s)}
                       title="Reset password"
                       aria-label="Reset password"
-                      className="rounded border border-gray-200 p-1.5 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                      className="p-1 text-gray-500 transition-colors hover:text-gray-700"
                     >
-                      <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"
-                        />
-                      </svg>
+                      <IconKey className="h-4 w-4" />
                     </button>
                   </div>
                 </td>

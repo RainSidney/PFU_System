@@ -4,8 +4,7 @@ import api from '../api/client';
 import { useCart } from '../context/CartContext';
 import { Spinner, ErrorMessage, ProductImage, btnPrimary, btnSecondary } from '../components/ui';
 import { formatPrice, getErrorMessage } from '../utils/format';
-
-const SELECTED_CHECKOUT_KEY = 'pfu_selected_checkout_variants';
+import { SELECTED_CHECKOUT_KEY, clearBuyNowItem } from '../utils/checkout';
 
 const isLineSoldOut = (line) => {
   const avail = line?.available_quantity;
@@ -141,6 +140,7 @@ export default function Cart() {
   const handleCheckout = () => {
     if (selectedLines.length === 0 || hasSelectedWarning) return;
     const ids = selectedLines.map((l) => l.variantId);
+    clearBuyNowItem(); // a normal cart checkout overrides any abandoned buy-now intent
     sessionStorage.setItem(SELECTED_CHECKOUT_KEY, JSON.stringify(ids));
     navigate('/checkout', { state: { selectedVariantIds: ids } });
   };

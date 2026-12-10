@@ -4,6 +4,7 @@ import { loadLines, totalsFor, toPublicLine, MAX_PER_LINE } from '../services/or
 import { notifyContactMessage } from '../services/email.js';
 import { sendError } from '../utils/httpError.js';
 import { HttpError } from '../utils/httpError.js';
+import { publicMediaUrl } from '../config/uploads.js';
 
 const SIZE_ORDER = ['One Size', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 const sizeRank = (s) => {
@@ -20,7 +21,7 @@ const shapeProduct = (p) => {
     price,
     sale_price: sale,
     effective_price: sale ?? price,
-    image_url: p.image_url,
+    image_url: publicMediaUrl(p.image_url),
     category_name: p.category_name,
     in_stock: Number(p.total_stock) > 0,
     is_featured: Boolean(p.is_featured),
@@ -106,7 +107,7 @@ export const getProduct = async (req, res) => {
 
     const [rows] = await db.query(
       `SELECT p.id, p.product_name AS name, p.product_description AS description, p.price, p.sale_price,
-              p.image_url, p.is_featured, p.category_id, p.meta_description, c.category_name AS name
+              p.image_url, p.is_featured, p.category_id, p.meta_description, c.category_name
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
        WHERE p.id = ? AND p.is_active = 1`,
@@ -138,9 +139,9 @@ export const getProduct = async (req, res) => {
       [id]
     );
     const images = imageRows.length
-      ? imageRows.map((i) => i.url)
+      ? imageRows.map((i) => publicMediaUrl(i.url))
       : p.image_url
-      ? [p.image_url]
+      ? [publicMediaUrl(p.image_url)]
       : [];
 
     const [relatedRows] = await db.query(

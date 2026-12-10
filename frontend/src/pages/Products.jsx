@@ -3,6 +3,7 @@ import api from '../api/axios';
 import ProductModal from "../components/ProductModal";
 import { formatPrice } from "../utils/format";
 import ProductFilterBar, { defaultProductFilters, filterProducts } from '../components/ProductFilterBar';
+import { IconPencil, IconTrash } from '../components/DashIcons';
 
 const renderStatusBadge = (stock) => {
     const qty = Number(stock);
@@ -101,6 +102,7 @@ export default function Products(){
                             <th className="p-3">Category</th>
                             <th className="p-3">Price</th>
                             <th className="p-3">Total Stock</th>
+                            <th className="p-3">Orders</th>
                             <th className="p-3">Status</th>
                             <th className="p-3 text-right pr-10">Actions</th>
                         </tr>
@@ -127,9 +129,10 @@ export default function Products(){
                                     <td className="p-3">{p.category_name || 'Uncategorized'}</td>
                                     <td className="p-3">{formatPrice(p.price)}</td>
                                     <td className="p-3">{p.total_stock}</td>
+                                    <td className="p-3">{p.total_orders ?? 0}</td>
                                     <td className="p-3">{renderStatusBadge(p.total_stock)}</td>
                                     <td className="p-3 text-right pr-10">
-                                        <div className="inline-flex items-center gap-1.5">
+                                        <div className="inline-flex items-center gap-3">
                                             <button
                                                 type="button"
                                                 onClick={() => {
@@ -138,15 +141,9 @@ export default function Products(){
                                                 }}
                                                 title="Edit product"
                                                 aria-label="Edit product"
-                                                className="rounded border border-gray-200 p-1.5 text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                                                className="p-1 text-gray-500 transition-colors hover:text-gray-700"
                                             >
-                                                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
-                                                    <path
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                                                    />
-                                                </svg>
+                                                <IconPencil className="h-4 w-4" />
                                             </button>
 
                                             {isAdmin && (
@@ -155,15 +152,9 @@ export default function Products(){
                                                     onClick={() => handleDelete(p)}
                                                     title="Delete product"
                                                     aria-label="Delete product"
-                                                    className="rounded bg-red-400 p-1.5 text-white transition-colors hover:bg-red-700"
+                                                    className="p-1 text-gray-500 transition-colors hover:text-red-600"
                                                 >
-                                                    <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
-                                                        <path
-                                                            strokeLinecap="round"
-                                                            strokeLinejoin="round"
-                                                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                                                        />
-                                                    </svg>
+                                                    <IconTrash className="h-4 w-4" />
                                                 </button>
                                             )}
                                         </div>
@@ -172,7 +163,7 @@ export default function Products(){
                             ))
                         ) : (
                             <tr>
-                                <td colSpan="7" className="p-6 text-center text-gray-500">
+                                <td colSpan="8" className="p-6 text-center text-gray-500">
                                 No Products found
                                 </td>
                             </tr>

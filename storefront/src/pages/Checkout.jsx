@@ -5,8 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { Spinner, ErrorMessage, Notice, Field, inputClass, btnPrimary, btnSecondary } from '../components/ui';
 import { formatPrice, getErrorMessage, paymentLabel } from '../utils/format';
+import { SELECTED_CHECKOUT_KEY, readBuyNowItem, clearBuyNowItem } from '../utils/checkout';
 
-const SELECTED_CHECKOUT_KEY = 'pfu_selected_checkout_variants';
 const emptyAddress = { recipient_name: '', phone: '', line1: '', line2: '', city: '', province: '', postal_code: '' };
 
 export default function Checkout() {
@@ -14,6 +14,14 @@ export default function Checkout() {
   const { items, remove } = useCart();
   const location = useLocation();
   const navigate = useNavigate();
+
+  // "Buy now" hands over a single variant, including across the guest login
+  // redirect, so the checkout receipt only lists that product.
+  const stateBuyNow = location.state?.buyNowItem;
+  const buyNowItem =
+    Number.isInteger(stateBuyNow?.variantId) && stateBuyNow.quantity > 0
+      ? stateBuyNow
+      : readBuyNowItem();
 
   // Determine which cart items were checked for checkout
   const stateIds = location.state?.selectedVariantIds;
@@ -28,8 +36,9 @@ export default function Checkout() {
 
   const targetVariantIds = Array.isArray(stateIds) && stateIds.length > 0 ? stateIds : savedIds;
 
-  const checkoutItems =
-    Array.isArray(targetVariantIds) && targetVariantIds.length > 0
+  const checkoutItems = buyNowItem
+    ? [{ variantId: buyNowItem.variantId, quantity: buyNowItem.quantity }]
+    : Array.isArray(targetVariantIds) && targetVariantIds.length > 0
       ? items.filter((i) => targetVariantIds.includes(i.variantId))
       : items;
 
@@ -122,8 +131,12 @@ export default function Checkout() {
         headers: { 'Idempotency-Key': idempotencyKey.current },
       });
 
-      // Remove only the checked-out items so unchecked items remain in the cart
-      checkoutItems.forEach((item) => remove(item.variantId));
+      // Remove only the checked-out cart items; buy-now orders never touch the cart.
+      if (buyNowItem) {
+        clearBuyNowItem();
+      } else {
+        checkoutItems.forEach((item) => remove(item.variantId));
+      }
       sessionStorage.removeItem(SELECTED_CHECKOUT_KEY);
 
       navigate(`/order-confirmation/${res.data.order_number}`, { replace: true, state: { placed: true } });

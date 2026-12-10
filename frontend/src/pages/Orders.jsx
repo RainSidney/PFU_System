@@ -3,6 +3,7 @@ import api from '../api/axios';
 import { formatPrice, statusStyles } from '../utils/format';
 import OrderDetailModal from '../components/OrderDetailModal';
 import { FilterBar, SearchField, SelectField, DateField } from '../components/filters';
+import { IconEye } from '../components/DashIcons';
 
 const STATUSES = ['pending', 'confirmed', 'packed', 'shipped', 'completed', 'cancelled'];
 
@@ -169,7 +170,11 @@ export default function Orders() {
                             </tr>
                         ) : orders.length > 0 ? (
                             orders.map((o) => (
-                                <tr key={o.id} className="border-t border-black/30 hover:bg-gray-50">
+                                <tr
+                                    key={o.id}
+                                    onClick={() => setSelectedOrderId(o.id)}
+                                    className="cursor-pointer border-t border-black/30 hover:bg-gray-50"
+                                >
                                     <td className="p-3 font-medium">{o.order_number || `#${o.id}`}</td>
                                     <td className="p-3">
                                         {o.customer_name}
@@ -201,10 +206,15 @@ export default function Orders() {
                                     <td className="p-3 text-right">
                                         <button
                                             type="button"
-                                            onClick={() => setSelectedOrderId(o.id)}
-                                            className="rounded border px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setSelectedOrderId(o.id);
+                                            }}
+                                            title="View order"
+                                            aria-label="View order"
+                                            className="p-1 text-gray-500 transition-colors hover:text-gray-700"
                                         >
-                                            View
+                                            <IconEye className="h-4 w-4" />
                                         </button>
                                     </td>
                                 </tr>

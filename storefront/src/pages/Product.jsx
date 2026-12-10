@@ -8,6 +8,7 @@ import { Spinner, ErrorMessage, ProductImage, btnPrimary, btnSecondary } from '.
 import { formatPrice, getErrorMessage } from '../utils/format';
 import { sortApparelSizes } from '../pages/Shop';
 import ProductReviews from '../components/ProductReviews';
+import { saveBuyNowItem } from '../utils/checkout';
 
 export default function Product() {
   const { id } = useParams();
@@ -116,11 +117,15 @@ export default function Product() {
 
   const buyNow = () => {
     if (soldOut) return;
-    add(buildCartItem());
+
+    // Buy now skips the cart: only this variant is sent to checkout, and it is
+    // kept in session storage so it survives the login redirect for guests.
+    const intent = saveBuyNowItem({ variantId: variant.id, quantity });
     sessionStorage.removeItem('pfu_selected_checkout_variants');
     setAdded(false);
+
     if (customer) {
-      navigate('/checkout');
+      navigate('/checkout', { state: { buyNowItem: intent } });
     } else {
       navigate('/login', { state: { from: { pathname: '/checkout' } } });
     }

@@ -1,4 +1,5 @@
 import { db } from '../config/db.js';
+import { publicMediaUrl } from '../config/uploads.js';
 import { HttpError } from '../utils/httpError.js';
 import { getSettings } from './settings.js';
 import { sendMail } from './email.js';
@@ -46,7 +47,7 @@ export const loadOrderReturnInfo = async (conn, orderNumber, customerId, { lock 
     variant_id: r.variant_id,
     product_name: r.product_name,
     variant_label: r.variant_label,
-    image_url: r.image_url,
+    image_url: publicMediaUrl(r.image_url),
     quantity: Number(r.quantity),
     returnable: Math.max(0, Number(r.quantity) - Number(r.already_returned)),
   }));

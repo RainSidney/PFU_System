@@ -33,10 +33,10 @@ const SHADOW_PRESETS = {
 };
 
 const POSITION_CLASSES = {
-  center: 'items-center justify-center text-center px-6 py-16',
-  'bottom-center': 'items-center justify-end text-center px-6 pb-16 pt-12',
-  'bottom-left': 'items-start justify-end text-left px-6 pb-16 pt-12 sm:px-12 lg:px-16',
-  'top-left': 'items-start justify-start text-left px-6 pt-24 pb-12 sm:px-12 lg:px-16',
+  center: 'items-center justify-center px-5 py-12 text-center sm:px-6 sm:py-16',
+  'bottom-center': 'items-center justify-end px-5 pt-10 pb-24 text-center sm:px-6 sm:pt-12 sm:pb-16',
+  'bottom-left': 'items-start justify-end px-5 pt-10 pb-24 text-left sm:px-12 sm:pt-12 sm:pb-16 lg:px-16',
+  'top-left': 'items-start justify-start px-5 pt-20 pb-10 text-left sm:px-12 sm:pt-24 sm:pb-12 lg:px-16',
 };
 
 // 1. Video -> 2. Image -> 3. Video -> 4. Image
@@ -100,27 +100,37 @@ const getProductCover = (product) => {
   return null;
 };
 
+const formatCount = (value) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toLocaleString() : '0';
+};
+
 // Automatically adapts Bento spans so every category count forms a tight, squared-off bento without gaps
-// Automatically adapts Bento spans so every category count has clean proportions and frames products well
+// Mobile keeps a true 2-column bento; md+ keeps the original 4-column composition
 const getBentoTileSpan = (index, total) => {
-  if (total === 1) return 'col-span-2 md:col-span-4 md:row-span-2 min-h-[300px]';
-  if (total === 2) return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[280px]';
+  if (total === 1) {
+    return 'col-span-2 min-h-[240px] md:col-span-4 md:row-span-2 md:min-h-[300px]';
+  }
+  if (total === 2) {
+    return 'col-span-1 min-h-[200px] md:col-span-2 md:row-span-2 md:min-h-[280px]';
+  }
   if (total === 3) {
     return index === 0
-      ? 'col-span-2 md:col-span-2 md:row-span-2 min-h-[280px]'
-      : 'col-span-2 md:col-span-2 md:row-span-1 min-h-[220px]';
+      ? 'col-span-2 min-h-[240px] md:col-span-2 md:row-span-2 md:min-h-[280px]'
+      : 'col-span-1 min-h-[180px] md:col-span-2 md:row-span-1 md:min-h-[220px]';
   }
   if (total === 4) {
-    if (index === 0) return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[280px]';
-    if (index === 1) return 'col-span-2 md:col-span-2 md:row-span-1 min-h-[220px]';
-    return 'col-span-1 md:col-span-1 md:row-span-1 min-h-[220px]';
+    if (index === 0) return 'col-span-2 min-h-[240px] md:col-span-2 md:row-span-2 md:min-h-[280px]';
+    if (index === 1) return 'col-span-1 min-h-[180px] md:col-span-2 md:row-span-1 md:min-h-[220px]';
+    if (index === 2) return 'col-span-1 min-h-[180px] md:col-span-1 md:row-span-1 md:min-h-[220px]';
+    return 'col-span-2 min-h-[180px] md:col-span-1 md:row-span-1 md:min-h-[220px]';
   }
   if (total === 5) {
-    if (index === 0) return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[280px]';
-    if (index === 1) return 'col-span-2 md:col-span-2 md:row-span-1 min-h-[220px]';
-    if (index === 2 || index === 3) return 'col-span-1 md:col-span-1 md:row-span-1 min-h-[220px]';
+    if (index === 0) return 'col-span-2 min-h-[240px] md:col-span-2 md:row-span-2 md:min-h-[280px]';
+    if (index === 1) return 'col-span-2 min-h-[180px] md:col-span-2 md:row-span-1 md:min-h-[220px]';
+    if (index === 2 || index === 3) return 'col-span-1 min-h-[170px] md:col-span-1 md:row-span-1 md:min-h-[220px]';
     // Give the 5th full-width banner 2 rows of height so tall graphics like tees aren't cropped into a thin strip
-    return 'col-span-2 md:col-span-4 md:row-span-2 min-h-[300px]';
+    return 'col-span-2 min-h-[220px] md:col-span-4 md:row-span-2 md:min-h-[300px]';
   }
 
   // 6+ categories: balanced blocks with taller rows for full-width banners
@@ -130,19 +140,20 @@ const getBentoTileSpan = (index, total) => {
   const posInBlock = index - blockStart;
 
   if (blockSize === 4) {
-    if (posInBlock === 0) return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[280px]';
-    if (posInBlock === 1) return 'col-span-2 md:col-span-2 md:row-span-1 min-h-[220px]';
-    return 'col-span-1 md:col-span-1 md:row-span-1 min-h-[220px]';
+    if (posInBlock === 0) return 'col-span-2 min-h-[240px] md:col-span-2 md:row-span-2 md:min-h-[280px]';
+    if (posInBlock === 1) return 'col-span-1 min-h-[180px] md:col-span-2 md:row-span-1 md:min-h-[220px]';
+    if (posInBlock === 2) return 'col-span-1 min-h-[180px] md:col-span-1 md:row-span-1 md:min-h-[220px]';
+    return 'col-span-2 min-h-[180px] md:col-span-1 md:row-span-1 md:min-h-[220px]';
   }
   if (blockSize === 3) {
     return posInBlock === 0
-      ? 'col-span-2 md:col-span-2 md:row-span-2 min-h-[280px]'
-      : 'col-span-2 md:col-span-2 md:row-span-1 min-h-[220px]';
+      ? 'col-span-2 min-h-[240px] md:col-span-2 md:row-span-2 md:min-h-[280px]'
+      : 'col-span-1 min-h-[180px] md:col-span-2 md:row-span-1 md:min-h-[220px]';
   }
   if (blockSize === 2) {
-    return 'col-span-2 md:col-span-2 md:row-span-2 min-h-[280px]';
+    return 'col-span-1 min-h-[200px] md:col-span-2 md:row-span-2 md:min-h-[280px]';
   }
-  return 'col-span-2 md:col-span-4 md:row-span-2 min-h-[300px]';
+  return 'col-span-2 min-h-[220px] md:col-span-4 md:row-span-2 md:min-h-[300px]';
 };
 
 function CategoryBentoCard({ category, images, spanClass }) {
@@ -246,6 +257,24 @@ export default function Home() {
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [visitStats, setVisitStats] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+
+    api
+      .get('/store/visits')
+      .then((res) => {
+        if (active) setVisitStats(res.data);
+      })
+      .catch(() => {
+        // The counter is decorative; hide it if analytics is unavailable.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -327,23 +356,36 @@ export default function Home() {
         @keyframes heroHeadingPop {
           0% {
             opacity: 0;
-            transform: translateY(14px) scale(
-              ${HERO_EXPERIMENT.scaleX * 0.94},
-              ${HERO_EXPERIMENT.scaleY * 0.94}
-            );
+            translate: 0 14px;
           }
           100% {
             opacity: 1;
-            transform: translateY(0) scale(
-              ${HERO_EXPERIMENT.scaleX},
-              ${HERO_EXPERIMENT.scaleY}
+            translate: 0 0;
+          }
+        }
+
+        .hero-heading {
+          transform: scale(var(--hero-scale-x), var(--hero-scale-y));
+        }
+
+        @media (max-width: 639px) {
+          .hero-heading {
+            transform: scale(
+              calc(var(--hero-scale-x) * 0.6),
+              calc(var(--hero-scale-y) * 0.72)
             );
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .hero-heading {
+            animation: none !important;
           }
         }
       `}</style>
 
       {/* Hero Section: Video -> Image -> Video -> Image */}
-      <section className="relative h-[88vh] min-h-[500px] max-h-[860px] w-full overflow-hidden bg-neutral-950 text-white">
+      <section className="relative h-[75vh] min-h-[440px] max-h-[600px] w-full overflow-hidden bg-neutral-950 text-white sm:h-[82vh] sm:min-h-[500px] sm:max-h-[720px] lg:h-[88vh] lg:max-h-[860px]">
         {HERO_SLIDES.map((slide, idx) => {
           const isCurrent = idx === activeIndex;
           return (
@@ -375,10 +417,26 @@ export default function Home() {
           );
         })}
 
+        {/* Live site visit counter */}
+        {visitStats && Number(visitStats.total_visits) > 0 && (
+          <div className="absolute top-4 right-4 z-20 sm:top-6 sm:right-8">
+            <span
+              title={`${formatCount(visitStats.today_visits)} visits today · ${formatCount(visitStats.unique_visitors)} unique visitors`}
+              className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/40 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-white backdrop-blur-sm sm:text-xs"
+            >
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+              </span>
+              {formatCount(visitStats.total_visits)} visits
+            </span>
+          </div>
+        )}
+
         {/* Positioned Overlay Text & Actions */}
         <div className={`relative z-20 mx-auto flex h-full w-full max-w-7xl flex-col ${placementClass}`}>
           {HERO_EXPERIMENT.showKicker && (
-            <span className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-black/40 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-neutral-100 uppercase backdrop-blur-xs">
+            <span className="mb-2.5 inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-black/40 px-3 py-1 text-[10px] font-semibold tracking-[0.18em] text-neutral-100 uppercase backdrop-blur-xs sm:mb-3 sm:text-[11px]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#586FFB]" />
               {HERO_EXPERIMENT.kickerText}
             </span>
@@ -395,20 +453,21 @@ export default function Home() {
                   ? `${HERO_EXPERIMENT.strokeWidth} rgba(0, 0, 0, 0.55)`
                   : 'none',
               textShadow: activeShadow,
-              transform: `scale(${HERO_EXPERIMENT.scaleX}, ${HERO_EXPERIMENT.scaleY})`,
+              '--hero-scale-x': HERO_EXPERIMENT.scaleX,
+              '--hero-scale-y': HERO_EXPERIMENT.scaleY,
               transformOrigin: isLeftAligned ? 'left center' : 'center center',
               animation: HERO_EXPERIMENT.popAnimation
                 ? 'heroHeadingPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both'
                 : 'none',
             }}
-            className={`mb-6 max-w-4xl text-5xl leading-[0.95] uppercase sm:text-7xl ${
+            className={`hero-heading mb-4 max-w-4xl text-[2.5rem] leading-[0.95] uppercase sm:mb-6 sm:text-7xl ${
               HERO_EXPERIMENT.italic ? 'italic' : 'not-italic'
             }`}
           >
             {currentSlide.heading}
           </h1>
 
-          <p className="mb-6 max-w-xl text-sm text-neutral-200 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] sm:text-base">
+          <p className="mb-5 max-w-xl text-sm text-neutral-200 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] sm:mb-6 sm:text-base">
             {currentSlide.subtext}
           </p>
 
@@ -416,7 +475,7 @@ export default function Home() {
             {currentSlide.shopLabel && (
               <Link
                 to={currentSlide.shopTo || '/shop'}
-                className="rounded-full bg-white px-6 py-2.5 text-sm font-medium text-neutral-950 shadow-md transition-colors hover:bg-neutral-200"
+                className="rounded-full bg-white px-6 py-3 text-sm font-medium text-neutral-950 shadow-md transition-colors hover:bg-neutral-200 sm:py-2.5"
               >
                 {currentSlide.shopLabel}
               </Link>
@@ -425,7 +484,7 @@ export default function Home() {
             {currentSlide.aboutLabel && (
               <Link
                 to={currentSlide.aboutTo || '/about'}
-                className="rounded-full border border-white/80 bg-black/40 px-6 py-2.5 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-neutral-950"
+                className="rounded-full border border-white/80 bg-black/40 px-6 py-3 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-neutral-950 sm:py-2.5"
               >
                 {currentSlide.aboutLabel}
               </Link>
@@ -434,27 +493,31 @@ export default function Home() {
         </div>
 
         {/* Slide Dots (Bottom Center) */}
-        <div className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2">
+        <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center sm:bottom-5">
           {HERO_SLIDES.map((slide, idx) => (
             <button
               key={slide.id}
               type="button"
               onClick={() => setActiveIndex(idx)}
               aria-label={`Go to slide ${idx + 1}`}
-              className={`h-2 rounded-full transition-all ${
-                idx === activeIndex ? 'w-6 bg-white' : 'w-2 bg-white/45 hover:bg-white/75'
-              }`}
-            />
+              className="group flex h-7 w-7 items-center justify-center"
+            >
+              <span
+                className={`block h-2 rounded-full transition-all ${
+                  idx === activeIndex ? 'w-6 bg-white' : 'w-2 bg-white/45 group-hover:bg-white/75'
+                }`}
+              />
+            </button>
           ))}
         </div>
 
         {/* Pause/Play & Prev/Next Controls (Bottom Right like Nike) */}
-        <div className="absolute right-5 bottom-5 z-20 flex items-center gap-2 sm:right-8">
+        <div className="absolute right-4 bottom-4 z-20 flex items-center gap-2 sm:right-8 sm:bottom-5">
           <button
             type="button"
             onClick={() => setPaused((p) => !p)}
             aria-label={paused ? 'Play slideshow' : 'Pause slideshow'}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow transition-colors hover:bg-white"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow transition-colors hover:bg-white sm:h-9 sm:w-9"
           >
             {paused ? (
               <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
@@ -471,7 +534,7 @@ export default function Home() {
             type="button"
             onClick={goPrev}
             aria-label="Previous slide"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow transition-colors hover:bg-white"
+            className="hidden h-9 w-9 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow transition-colors hover:bg-white sm:flex"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -482,7 +545,7 @@ export default function Home() {
             type="button"
             onClick={goNext}
             aria-label="Next slide"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow transition-colors hover:bg-white"
+            className="hidden h-9 w-9 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow transition-colors hover:bg-white sm:flex"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -506,7 +569,7 @@ export default function Home() {
                   </Link>
                 </div>
 
-                <div className="grid auto-rows-[230px] grid-flow-dense grid-cols-2 gap-4 md:grid-cols-4">
+                <div className="grid grid-flow-dense grid-cols-2 gap-3 sm:gap-4 md:auto-rows-[230px] md:grid-cols-4">
                   {categories.map((c, idx) => (
                     <CategoryBentoCard
                       key={c.id}

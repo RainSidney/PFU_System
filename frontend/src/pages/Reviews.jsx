@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from '../api/axios';
 import { FilterBar, SearchField, SelectField } from '../components/filters';
+import { IconEye, IconEyeOff, IconTrash } from '../components/DashIcons';
 
 const defaultFilters = { q: '', status: 'all', rating: 'all' };
 
@@ -168,24 +169,28 @@ export default function Reviews() {
                                     </td>
                                     <td className="whitespace-nowrap p-3">{new Date(r.created_at).toLocaleDateString()}</td>
                                     <td className="p-3 text-right">
-                                        <div className="inline-flex gap-2">
+                                        <div className="inline-flex gap-3">
                                             {r.status === 'published' ? (
                                                 <button
                                                     type="button"
                                                     disabled={busyId === r.id}
                                                     onClick={() => hide(r)}
-                                                    className="rounded border px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                                                    title="Hide review"
+                                                    aria-label="Hide review"
+                                                    className="p-1 text-gray-500 transition-colors hover:text-gray-700 disabled:opacity-50"
                                                 >
-                                                    Hide
+                                                    <IconEyeOff className="h-4 w-4" />
                                                 </button>
                                             ) : (
                                                 <button
                                                     type="button"
                                                     disabled={busyId === r.id}
                                                     onClick={() => show(r)}
-                                                    className="rounded border px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                                                    title="Show review"
+                                                    aria-label="Show review"
+                                                    className="p-1 text-gray-500 transition-colors hover:text-gray-700 disabled:opacity-50"
                                                 >
-                                                    Show
+                                                    <IconEye className="h-4 w-4" />
                                                 </button>
                                             )}
                                             {isAdmin && (
@@ -193,9 +198,11 @@ export default function Reviews() {
                                                     type="button"
                                                     disabled={busyId === r.id}
                                                     onClick={() => remove(r)}
-                                                    className="rounded bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                                                    title="Delete review"
+                                                    aria-label="Delete review"
+                                                    className="p-1 text-gray-500 transition-colors hover:text-red-600 disabled:opacity-50"
                                                 >
-                                                    Delete
+                                                    <IconTrash className="h-4 w-4" />
                                                 </button>
                                             )}
                                         </div>

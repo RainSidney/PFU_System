@@ -1,4 +1,5 @@
 import { db } from '../config/db.js';
+import { publicMediaUrl } from '../config/uploads.js';
 
 export const getCategories = async(req, res) => {
     try {
@@ -29,7 +30,10 @@ export const getCategoryByID = async(req, res) => {
             WHERE category_id = ?
         `, [id]);
 
-        res.json({category, products});
+        res.json({
+            category,
+            products: products.map((p) => ({ ...p, image_url: publicMediaUrl(p.image_url) })),
+        });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Server error'});

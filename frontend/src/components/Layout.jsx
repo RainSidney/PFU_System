@@ -112,7 +112,7 @@ export default function Layout() {
                 {/* Brand Logo */}
                 <div className="mb-6 flex items-center justify-center border-b border-white/8 pb-4">
                     <img
-                        src="/images/pfunamedlogo.png"
+                        src={`${import.meta.env.BASE_URL}images/pfunamedlogo.png`}
                         alt="PFU Inventory"
                         className="h-16 w-auto max-w-180 object-contain"
                     />

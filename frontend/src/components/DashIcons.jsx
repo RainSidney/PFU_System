@@ -101,3 +101,45 @@ export const IconCheck = (p) => (
     <polyline points="8 12.5 11 15.5 16 9.5" />
   </Svg>
 );
+
+export const IconEye = (p) => (
+  <Svg {...p}>
+    <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+);
+
+export const IconEyeOff = (p) => (
+  <Svg {...p}>
+    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    <path d="M10.7 5.1A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a13.6 13.6 0 0 1-1.7 2.7" />
+    <path d="M6.6 6.6A13.6 13.6 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6" />
+    <line x1="3" y1="3" x2="21" y2="21" />
+  </Svg>
+);
+
+export const IconTrash = (p) => (
+  <Svg {...p}>
+    <path d="M4 7h16" />
+    <path d="M19 7v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7" />
+    <path d="M9 7V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v2" />
+    <line x1="10" y1="11" x2="10" y2="17" />
+    <line x1="14" y1="11" x2="14" y2="17" />
+  </Svg>
+);
+
+export const IconPencil = (p) => (
+  <Svg {...p}>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z" />
+  </Svg>
+);
+
+export const IconKey = (p) => (
+  <Svg {...p}>
+    <circle cx="7.5" cy="15.5" r="4.5" />
+    <path d="m10.8 12.2 8.7-8.7" />
+    <path d="m16 6 2.5 2.5" />
+    <path d="m19 3 2.5 2.5" />
+  </Svg>
+);

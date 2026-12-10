@@ -1,4 +1,5 @@
 import { db } from '../config/db.js';
+import { publicMediaUrl } from '../config/uploads.js';
 
 export const getProducts = async (req, res) => {
     try {
@@ -13,7 +14,22 @@ export const getProducts = async (req, res) => {
             ORDER BY p.id DESC
         `);
 
-        res.json(rows);
+        // Orders per product (cancelled orders don't count).
+        const [orderCounts] = await db.query(`
+            SELECT ov.product_id, COUNT(DISTINCT oi.order_id) AS total_orders
+            FROM order_items oi
+            JOIN product_variants ov ON ov.id = oi.variant_id
+            JOIN orders o ON o.id = oi.order_id
+            WHERE o.status <> 'cancelled'
+            GROUP BY ov.product_id
+        `);
+        const counts = new Map(orderCounts.map((row) => [row.product_id, Number(row.total_orders)]));
+
+        res.json(rows.map((row) => ({
+            ...row,
+            image_url: publicMediaUrl(row.image_url),
+            total_orders: counts.get(row.id) || 0,
+        })));
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Server error '});
@@ -41,7 +57,7 @@ export const getProductByID = async (req, res) => {
             WHERE product_id = ?
         `, [id]);
 
-        res.json({ ...product, variants });
+        res.json({ ...product, image_url: publicMediaUrl(product.image_url), variants });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: 'Server Error'});

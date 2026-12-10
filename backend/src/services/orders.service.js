@@ -1,4 +1,5 @@
 import { db } from '../config/db.js';
+import { publicMediaUrl } from '../config/uploads.js';
 import { HttpError } from '../utils/httpError.js';
 import { getSettings } from './settings.js';
 import { sendOrderPlacedEmail } from './email.js';
@@ -57,7 +58,7 @@ export const loadLines = async (conn, items) => {
       size: r.size,
       color: r.color,
       sku: r.sku,
-      image_url: r.image_url,
+      image_url: publicMediaUrl(r.image_url),
       unitCents,
       quantity,
       lineCents: unitCents * quantity,

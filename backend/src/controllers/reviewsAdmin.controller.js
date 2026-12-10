@@ -1,4 +1,5 @@
 import { db } from '../config/db.js';
+import { publicMediaUrl } from '../config/uploads.js';
 import { removeReviewFile } from '../config/uploadDirs.js';
 
 // ---------- GET /api/reviews?status=&rating=&q=  (staff and admin) ----------
@@ -44,7 +45,7 @@ export const listReviews = async (req, res) => {
         [rows.map((r) => r.id)]
       );
       images = imgRows.reduce((acc, r) => {
-        (acc[r.review_id] ||= []).push(r.url);
+        (acc[r.review_id] ||= []).push(publicMediaUrl(r.url));
         return acc;
       }, {});
     }

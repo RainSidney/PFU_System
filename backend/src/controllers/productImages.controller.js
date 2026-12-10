@@ -1,6 +1,6 @@
 import fs from 'fs';
 import { db } from '../config/db.js';
-import { publicUrlFor, removeLocalFile } from '../config/uploads.js';
+import { publicUrlFor, publicMediaUrl, removeLocalFile } from '../config/uploads.js';
 
 const MAX_IMAGES = 10;
 
@@ -25,7 +25,7 @@ const looksLikeImage = async (file) => {
 const discard = (files = []) =>
   Promise.all(files.map((f) => fs.promises.unlink(f.path).catch(() => {})));
 
-const shape = (rows) => rows.map(({ id, url }) => ({ id, url }));
+const shape = (rows) => rows.map(({ id, url }) => ({ id, url: publicMediaUrl(url) }));
 
 // Keeps products.image_url equal to the FIRST image. The products table and the shop
 // already read that column, so they show the main image without any other change.
