@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { uuid } from '../utils/uuid';
 
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -27,7 +28,7 @@ export default function PhotoPicker({ files, onChange, max = 5 }) {
     setError('');
     onChange([
       ...files,
-      ...chosen.map((file) => ({ id: crypto.randomUUID(), file, preview: URL.createObjectURL(file) })),
+      ...chosen.map((file) => ({ id: uuid(), file, preview: URL.createObjectURL(file) })),
     ]);
   };
 

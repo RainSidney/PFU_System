@@ -6,6 +6,7 @@ import { useCart } from '../context/CartContext';
 import { Spinner, ErrorMessage, Notice, Field, inputClass, btnPrimary, btnSecondary } from '../components/ui';
 import { formatPrice, getErrorMessage, paymentLabel } from '../utils/format';
 import { SELECTED_CHECKOUT_KEY, readBuyNowItem, clearBuyNowItem } from '../utils/checkout';
+import { uuid } from '../utils/uuid';
 
 const emptyAddress = { recipient_name: '', phone: '', line1: '', line2: '', city: '', province: '', postal_code: '' };
 
@@ -50,8 +51,8 @@ export default function Checkout() {
   const [choice, setChoice] = useState('new'); // 'new' or a saved address id
   const [address, setAddress] = useState({
     ...emptyAddress,
-    recipient_name: `${customer.first_name} ${customer.last_name}`.trim(),
-    phone: customer.phone || '',
+    recipient_name: `${customer?.first_name || ''} ${customer?.last_name || ''}`.trim(),
+    phone: customer?.phone || '',
   });
   const [saveAddress, setSaveAddress] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('');
@@ -64,7 +65,7 @@ export default function Checkout() {
   const [needsVerify, setNeedsVerify] = useState(false);
 
   // One key per checkout. If the request is sent twice, the server returns the same order.
-  const idempotencyKey = useRef(crypto.randomUUID());
+  const idempotencyKey = useRef(uuid());
 
   const loadSummary = () =>
     api

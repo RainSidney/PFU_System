@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import api from '../api/axios';
+import { uuid } from '../utils/uuid';
 
 const MAX_FILES = 10;
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -69,7 +70,7 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
     if (!serverMode) {
       onStagedChange([
         ...staged,
-        ...files.map((file) => ({ id: crypto.randomUUID(), file, preview: URL.createObjectURL(file) })),
+        ...files.map((file) => ({ id: uuid(), file, preview: URL.createObjectURL(file) })),
       ]);
       return;
     }
