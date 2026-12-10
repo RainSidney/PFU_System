@@ -45,7 +45,7 @@ export default function StaticPage({ page }) {
   const content = PAGES[page];
 
   useEffect(() => {
-    document.title = `${content.title} | PFU Clothing Line`;
+    document.title = `${content.title} | PrayForUs`;
   }, [content.title]);
 
   return (

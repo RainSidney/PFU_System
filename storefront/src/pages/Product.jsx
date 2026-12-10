@@ -38,7 +38,7 @@ export default function Product() {
       .then((res) => {
         const p = res.data;
         setProduct(p);
-        document.title = `${p.name} | PFU Clothing Line`;
+        document.title = `${p.name} | PrayForUs`;
 
         const ordered = sortApparelSizes(p.sizes || []);
         const availableVariant =
