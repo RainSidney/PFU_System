@@ -1,354 +1,299 @@
-# Deploying PFU on AWS Lightsail (single instance, IP only)
+# Deploying PFU (Lightsail, single instance, IP only)
 
-This guide matches your current server:
+This describes the **actual running server** as of 2026-12-10, not a template.
 
-- Ubuntu Lightsail instance, 1 GB RAM, static IP `3.105.157.107`
-- Nginx on port 80
-- The React storefront at `/`
-- The React admin at `/admin/`
-- The Express API at `/api/`
-- MySQL on the same machine
-
-No domain name is required. HTTPS does require a hostname, so see
-[Adding HTTPS](#adding-https-later) when you are ready.
-
----
-
-## 1. What runs where
+| Thing | Value |
+| --- | --- |
+| Public URL | `http://3.105.157.107/` |
+| Admin | `http://3.105.157.107/admin/login` |
+| API | `http://3.105.157.107/api` |
+| OS | Ubuntu 24.04 LTS (Lightsail, 1 GB RAM, 2 vCPU) |
+| App directory | `/var/www/pfu` (**a git clone of `RainSidney/PFU_System`**) |
+| Process manager | **PM2**, app name `pfu-backend`, user `ubuntu` |
+| Node | v20.20.2 |
+| Nginx site | `/etc/nginx/sites-available/pfu` → `sites-enabled/pfu` |
+| Database | MySQL `pfu_system`, user `pfu_user` (password in `backend/.env`) |
+| Uploads | `/var/www/pfu/backend/uploads` (**not in git**) |
 
 ```
 Browser
   |
   v
 Nginx :80
-  |-- /              -> /var/www/pfu/storefront   (storefront/dist)
-  |-- /admin/         -> /var/www/pfu/admin        (frontend/dist)
-  |-- /api/           -> http://127.0.0.1:5000     (Express)
-  |-- /uploads/       -> http://127.0.0.1:5000     (product/review images)
+  |-- /              -> /var/www/pfu/storefront/dist     (storefront build, served in place)
+  |-- /admin/         -> /var/www/pfu/frontend/dist       (alias; admin build, served in place)
+  |-- /api/           -> http://127.0.0.1:5000            (Express)
+  |-- /uploads/       -> http://127.0.0.1:5000            (product + review images)
   |
-Node/Express :5000  -> MySQL :3306 (localhost)
+Node/Express :5000 (PM2) -> MySQL :3306 (localhost)
 ```
 
-Only ports **22 (SSH)** and **80 (HTTP)** should be open in the Lightsail
-firewall. Keep 5000 and 3306 closed.
+Only **22** and **80** are open in the Lightsail firewall. 5000 and 3306 stay closed.
 
-URLs after deployment:
-
-| App | URL |
-| --- | --- |
-| Storefront | `http://3.105.157.107/` |
-| Admin | `http://3.105.157.107/admin/login` |
-| API health | `http://3.105.157.107/api/health` |
-| Database check | `http://3.105.157.107/api/db-test` |
-
-> `http://3.105.157.107/login` is the **storefront customer login**, not the
-> staff/admin login. The admin app lives under `/admin/`.
+> `http://3.105.157.107/login` is the **storefront customer** login.
+> Staff log in at `http://3.105.157.107/admin/login`.
 
 ---
 
-## 2. First-time server setup
+## 1. Connecting
 
-Connect with the Lightsail browser SSH button, then:
+Lightsail browser SSH works, or from a machine that has the default key:
 
 ```bash
-sudo apt update
-sudo apt install -y nginx mysql-server git
-
-# Node 22 LTS
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-sudo apt install -y nodejs
-
-sudo systemctl enable --now nginx mysql
-node -v      # v22.x
+ssh -i LightsailDefaultKey-ap-southeast-2.pem ubuntu@3.105.157.107
 ```
 
-A 1 GB machine can run out of memory while Vite builds. Add 2 GB of swap once:
+The `ubuntu` user has passwordless sudo.
+
+---
+
+## 2. Backups first
+
+The database and the uploads folder are the only irreplaceable data. Take both
+before any deploy that touches the schema or reboots things:
 
 ```bash
-sudo fallocate -l 2G /swapfile
-sudo chmod 600 /swapfile
-sudo mkswap /swapfile
-sudo swapon /swapfile
-echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
-```
+cd /var/www/pfu/backend
+set -a; . ./.env; set +a
 
-### Database
-
-**If your database already contains your live data, stop here and take a
-backup instead of importing anything:**
-
-```bash
 mkdir -p ~/backups
-mysqldump -u root -p --single-transaction pfu_system > ~/backups/pfu_system-$(date +%F).sql
+mysqldump -u "$DB_USER" -p"$DB_PASSWORD" --single-transaction --no-tablespaces \
+  --routines --triggers "$DB_NAME" > ~/backups/pfu_system-$(date +%F).sql
+
+tar czf ~/backups/uploads-$(date +%F).tar.gz -C /var/www/pfu/backend uploads
+
+ls -lh ~/backups/
+tail -n 1 ~/backups/pfu_system-$(date +%F).sql   # must say "-- Dump completed"
 ```
 
-**Only for an empty database**, create it from the schema file in the repo:
+Rules that have bitten us before:
+
+- Put the whole `mysqldump` on **one line**. A wrapped line makes bash treat the
+  backup filename as a table name (`Couldn't find table: "/home/ubuntu/..."`).
+- Include `--no-tablespaces`, otherwise `pfu_user` fails with
+  `Access denied ... PROCESS privilege`.
+- A **0-byte** `.sql` file is a failed dump, not a backup.
+
+Restore:
 
 ```bash
-cd ~/PFU_Inventory_Management_System
-sudo mysql < "MySQL Workbench Queries/PFUQueries.sql"
-
-sudo mysql <<'SQL'
-CREATE USER IF NOT EXISTS 'pfu_app'@'localhost' IDENTIFIED BY 'CHANGE_ME';
-GRANT ALL PRIVILEGES ON pfu_system.* TO 'pfu_app'@'localhost';
-FLUSH PRIVILEGES;
-SQL
+mysql -u pfu_user -p pfu_system < ~/backups/pfu_system-YYYY-MM-DD.sql
+tar xzf ~/backups/uploads-YYYY-MM-DD.tar.gz -C /var/www/pfu/backend
 ```
-
-Put the same password in `backend/.env` as `DB_PASSWORD`.
 
 ---
 
-## 3. Put the code on the server
+## 3. Normal deploy (code already pushed to GitHub)
 
-Clone once (or `git pull` if it is already there):
-
-```bash
-cd ~
-git clone <YOUR_REPOSITORY_URL> PFU_Inventory_Management_System
-cd PFU_Inventory_Management_System
-```
-
-The API uploads images to `backend/uploads/`. That folder is **not in git**, so
-never delete it during a redeploy. Back it up:
+The server is a plain git checkout, so deploys are pull + build + restart.
 
 ```bash
-tar czf ~/backups/uploads-$(date +%F).tar.gz -C ~/PFU_Inventory_Management_System/backend uploads
+cd /var/www/pfu
+git pull --ff-only
+git log -1 --oneline
+
+# backend dependencies (only needed when backend/package*.json changes)
+cd backend
+npm ci --omit=dev --no-audit --no-fund
+
+# storefront
+cd ../storefront
+npm ci --no-audit --no-fund
+npm run build          # writes dist/, which nginx serves directly
+
+# admin
+cd ../frontend
+npm ci --no-audit --no-fund
+npm run build          # base "/admin/" comes from vite.config.js
+
+cd ..
+pm2 restart pfu-backend --update-env
+pm2 save
 ```
 
-### Backend environment file
+The builds are served **in place**; there is no copy step to `/var/www/pfu/storefront`
+or any other web root. `npm run build` is the deploy for the two frontends.
 
-```bash
-cd ~/PFU_Inventory_Management_System/backend
-npm ci --omit=dev
-cp .env.production.example .env
-nano .env
-```
+Hard-refresh the browser (`Ctrl+F5`) afterwards.
 
-Fill in at least:
+### Why `--update-env`
+
+PM2 caches the environment at start. After editing `backend/.env` you must
+restart with `--update-env` or the old values stay live.
+
+---
+
+## 4. `backend/.env` on this server
 
 ```dotenv
 NODE_ENV=production
-DB_USER=pfu_app
-DB_PASSWORD=the-password-you-chose
+PORT=5000
+DB_HOST=127.0.0.1
+DB_USER=pfu_user
 DB_NAME=pfu_system
-JWT_SECRET=<openssl rand -hex 32>
-CUSTOMER_JWT_SECRET=<a different openssl rand -hex 32>
+DB_PASSWORD=...            # keep secret
 
 STORE_ORIGIN=http://3.105.157.107
-ADMIN_ORIGIN=http://3.105.157.107
-COOKIE_SECURE=false
+ADMIN_ORIGIN=http://3.105.157.107     # NO /admin suffix: CORS matches origins, never paths
 PUBLIC_API_URL=http://3.105.157.107
+
+COOKIE_SECURE=false        # REQUIRED while the site is plain HTTP
 ```
 
-`COOKIE_SECURE=false` is required while the site is served over **plain HTTP**,
-otherwise browsers refuse the customer login cookies. Set it back to `true`
-once HTTPS works.
+`COOKIE_SECURE=false` is not optional today: with `NODE_ENV=production` the code
+otherwise marks auth cookies `Secure`, and browsers silently drop them on
+`http://`, so customer login appears to succeed and then immediately logs out.
 
-Make sure the `ubuntu` user owns the app so it can write uploads:
-
-```bash
-sudo chown -R ubuntu:ubuntu ~/PFU_Inventory_Management_System
-mkdir -p uploads/products uploads/reviews
-```
+Never commit `.env`. When you edit it, back it up **outside** the repo:
+`cp .env ~/backups/pfu.env-$(date +%F-%H%M)`.
 
 ---
 
-## 4. Build the two frontends
+## 5. Nginx
 
-Both production builds now use `VITE_API_URL=/api` (from `.env.production`), so
-the API URL is never baked in as `localhost:5000`.
+Live config (`/etc/nginx/sites-available/pfu`), matching the repo copy in
+`deploy/nginx/pfu.conf`:
 
-```bash
-# Storefront
-cd ~/PFU_Inventory_Management_System/storefront
-npm ci
-npm run build
+```nginx
+server {
+    listen 80;
+    server_name _;
 
-# Admin: vite.config.js automatically uses base "/admin/" for production builds
-cd ../frontend
-npm ci
-npm run build
+    client_max_body_size 25m;
+
+    location / {
+        root /var/www/pfu/storefront/dist;
+        index index.html;
+        try_files $uri $uri/ /index.html;
+    }
+
+    location ^~ /admin/ {
+        alias /var/www/pfu/frontend/dist/;
+        index index.html;
+        try_files $uri $uri/ /admin/index.html;
+    }
+
+    location = /admin {
+        return 301 /admin/;
+    }
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:5000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /uploads/ {
+        proxy_pass http://127.0.0.1:5000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        expires 7d;
+        add_header Cache-Control "public";
+    }
+}
 ```
 
-Copy the builds into Nginx's web root:
+Apply changes with:
 
 ```bash
-sudo mkdir -p /var/www/pfu
-sudo rm -rf /var/www/pfu/storefront /var/www/pfu/admin
-sudo cp -r ~/PFU_Inventory_Management_System/storefront/dist /var/www/pfu/storefront
-sudo cp -r ~/PFU_Inventory_Management_System/frontend/dist /var/www/pfu/admin
-sudo chown -R www-data:www-data /var/www/pfu
-```
-
----
-
-## 5. Start the API as a service
-
-The repo includes `deploy/systemd/pfu-api.service`. If your paths differ, edit
-it first.
-
-```bash
-sudo cp ~/PFU_Inventory_Management_System/deploy/systemd/pfu-api.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now pfu-api
-sudo systemctl status pfu-api
-```
-
-If an old copy of the backend is already running on port 5000, stop it first:
-
-```bash
-sudo lsof -i :5000
-# then stop whatever owns the port, for example:
-# sudo kill <PID>
-```
-
-Logs:
-
-```bash
-sudo journalctl -u pfu-api -f
-```
-
----
-
-## 6. Configure Nginx
-
-The repo includes `deploy/nginx/pfu.conf`.
-
-```bash
-sudo cp ~/PFU_Inventory_Management_System/deploy/nginx/pfu.conf /etc/nginx/sites-available/pfu
-sudo ln -sf /etc/nginx/sites-available/pfu /etc/nginx/sites-enabled/pfu
-
-# Disable the default "Welcome to nginx" site
-sudo rm -f /etc/nginx/sites-enabled/default
-
-sudo nginx -t
-sudo systemctl reload nginx
-```
-
-In the Lightsail console, open **Networking → IPv4 Firewall** and allow:
-
-- SSH 22
-- HTTP 80
-
-Do not expose 5000 or 3306.
-
-Check everything:
-
-```bash
-curl http://3.105.157.107/api/health
-curl http://3.105.157.107/api/db-test
-```
-
-Both should return JSON. Then open:
-
-- Storefront: `http://3.105.157.107/`
-- Admin: `http://3.105.157.107/admin/login`
-
----
-
-## 7. Updating the live site
-
-```bash
-cd ~/PFU_Inventory_Management_System
-git pull
-
-# API
-cd backend
-npm ci --omit=dev
-sudo systemctl restart pfu-api
-
-# Storefront
-cd ../storefront
-npm ci
-npm run build
-sudo rm -rf /var/www/pfu/storefront
-sudo cp -r dist /var/www/pfu/storefront
-
-# Admin
-cd ../frontend
-npm ci
-npm run build
-sudo rm -rf /var/www/pfu/admin
-sudo cp -r dist /var/www/pfu/admin
-
-sudo chown -R www-data:www-data /var/www/pfu
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-Hard-refresh the browser (`Ctrl+F5`) after a deploy so the old HTML/JS is not
-kept in cache.
+Backups of previous configs are kept as `/etc/nginx/sites-available/pfu.bak-*`.
 
 ---
 
-## 8. Why the images were broken, and what changed
+## 6. Uploads (product images)
 
-Two separate problems:
+Uploads live in `/var/www/pfu/backend/uploads/` and are **gitignored**, so
+`git pull` never brings them and `git clean` would destroy them.
 
-1. **Product images** in the database were stored as
-   `http://localhost:5000/uploads/products/...`. A browser on your PC tried to
-   reach *its own* localhost, so nothing loaded. Nginx also had no `/uploads/`
-   route, so even a corrected URL returned the SPA's `index.html`.
-2. **Admin logo and login video** used root paths (`/images/...`,
-   `/videos/...`). The admin is served from `/admin/`, so those paths pointed at
-   the storefront, not the admin folder.
+- New images are stored by the API and referenced as `/uploads/products/<file>`.
+- The API rewrites old absolute values (`http://localhost:5000/uploads/...`,
+  another IP, an old domain) to `/uploads/...` when reading, so one database
+  works on localhost, this IP, or a future domain with no row updates.
+- `/uploads/` is proxied to Express by the nginx block above. Without it, image
+  requests fall through to the storefront SPA and return `text/html`.
 
-The code now:
-
-- returns upload links as `/uploads/...` (works on localhost, an IP, or a
-  domain without rewriting database rows),
-- stores new uploads with the same relative paths,
-- builds the admin with base `/admin/` and reads public assets through
-  `import.meta.env.BASE_URL`.
-
-**You still need the `/uploads/` Nginx block from `deploy/nginx/pfu.conf` and a
-fresh backend + admin build** for the fix to appear on the server.
-
-Verify an image after redeploying:
+Copy images from a development machine:
 
 ```bash
-curl -I http://3.105.157.107/uploads/products/<some-file>.jpg
+# on Windows / macOS, from the repo root
+tar czf uploads.tgz -C backend uploads
+scp -i LightsailDefaultKey-ap-southeast-2.pem uploads.tgz ubuntu@3.105.157.107:/tmp/
 ```
-
-It must return `Content-Type: image/jpeg` (or `image/png`). If it returns
-`text/html`, Nginx is still serving `index.html` instead of proxying uploads.
-
----
-
-## 9. Backups
-
-At minimum, back up the database and the uploads folder. Example daily cron:
 
 ```bash
-crontab -e
+# on the server
+tar xzf /tmp/uploads.tgz -C /var/www/pfu/backend && rm /tmp/uploads.tgz
+ls /var/www/pfu/backend/uploads/products | wc -l
 ```
 
-```cron
-0 2 * * * mysqldump -u root -p'YOUR_ROOT_PASSWORD' --single-transaction pfu_system > /home/ubuntu/backups/pfu_system-$(date +\%F).sql
-15 2 * * * tar czf /home/ubuntu/backups/uploads-$(date +\%F).tar.gz -C /home/ubuntu/PFU_Inventory_Management_System/backend uploads
+Verify one file through nginx:
+
+```bash
+curl -sI http://3.105.157.107/uploads/products/<file>.jpg | head -3
 ```
 
-Copy backups off the instance occasionally (Lightsail snapshots or `scp`).
+`Content-Type: image/jpeg` (or `image/png`) is correct. `text/html` means the
+`/uploads/` nginx block is missing.
+
+> Never run `git clean -fdx` inside `/var/www/pfu`. It deletes `.env`,
+> `node_modules`, and `uploads/`.
 
 ---
 
-## 10. Adding HTTPS later
+## 7. PM2
 
-Let's Encrypt will **not** issue a certificate for a bare IP address. You need a
-hostname. Options:
+```bash
+pm2 ls                        # pfu-backend should be "online"
+pm2 logs pfu-backend          # live logs
+pm2 logs pfu-backend --lines 50 --nostream
+pm2 restart pfu-backend --update-env
+pm2 save                      # persist across reboot
+sudo env PATH=$PATH:/usr/bin pm2 startup systemd -u ubuntu --hp /home/ubuntu   # once, if pm2 is not already enabled
+```
 
-- Free subdomain: create one at DuckDNS, point it to `3.105.157.107`.
-- Cheap domain: add an `A` record pointing to `3.105.157.107`.
-- Cloudflare Tunnel if you do not want to manage Nginx TLS.
+There is **no systemd unit** for the API on this server. `deploy/systemd/pfu-api.service`
+is unused; do not install it alongside PM2 (both would fight for port 5000).
 
-With a hostname pointed at the server:
+---
+
+## 8. Verification checklist after a deploy
+
+```bash
+curl -s http://127.0.0.1/api/health; echo
+curl -sI http://127.0.0.1/admin/ | head -3
+curl -sI http://127.0.0.1/uploads/products/<file>.jpg | head -3
+curl -s "http://127.0.0.1/api/store/products?limit=1"
+```
+
+Expected:
+
+- `{"status":"ok"}`
+- admin returns `text/html`, and `/admin/assets/*.js` returns `application/javascript`
+- uploads return an image content type
+- product `image_url` is `/uploads/...`, **not** `http://localhost:5000/...`
+
+Then open the site and the admin, hard-refresh, and confirm the logo and login
+video render.
+
+---
+
+## 9. Adding HTTPS later
+
+Let's Encrypt will not issue for a bare IP. Use a free hostname (DuckDNS, or a
+cheap domain with an `A` record to `3.105.157.107`), then:
 
 ```bash
 sudo apt install -y certbot python3-certbot-nginx
 sudo certbot --nginx -d your-name.duckdns.org
 ```
 
-Then update `backend/.env`:
+Update `backend/.env`:
 
 ```dotenv
 STORE_ORIGIN=https://your-name.duckdns.org
@@ -357,24 +302,31 @@ PUBLIC_API_URL=https://your-name.duckdns.org
 COOKIE_SECURE=true
 ```
 
-and restart:
-
 ```bash
-sudo systemctl restart pfu-api
+cd /var/www/pfu && pm2 restart pfu-backend --update-env
 ```
 
 ---
 
-## 11. Troubleshooting
+## 10. Troubleshooting
 
-| Symptom | Check |
+| Symptom | Cause / fix |
 | --- | --- |
-| `502 Bad Gateway` | `sudo systemctl status pfu-api` and `sudo journalctl -u pfu-api -n 100` |
-| API works, page data does not | Open DevTools → Network; requests should go to `/api/...`, not `localhost:5000` |
-| Product images show a broken icon | `curl -I http://3.105.157.107/uploads/...` must return an image content type; check the `/uploads/` Nginx block |
-| Admin logo/video missing | Rebuild the admin; `frontend/vite.config.js` must use base `/admin/`. Hard-refresh afterwards |
-| Login succeeds but the session drops | Over HTTP, `COOKIE_SECURE` must be `false`; over HTTPS it must be `true` |
-| Upload returns 413 | `client_max_body_size 25m;` is already in the Nginx config; reload Nginx |
-| Old JS still loads | `Ctrl+F5`; also verify `/var/www/pfu/...` was replaced |
-| Database connection failed | `mysql -u pfu_app -p pfu_system -e "SELECT 1"` and check `DB_*` in `backend/.env` |
-| Out-of-memory during build | Add the 2 GB swap file from step 2 |
+| `502 Bad Gateway` on `/api` | `pm2 ls`; if stopped, `pm2 restart pfu-backend` and read `pm2 logs` |
+| Product images broken | Check `/uploads/` nginx block, then `curl -sI .../uploads/products/<file>` |
+| Image URL still shows `localhost:5000` | Backend was not restarted: `pm2 restart pfu-backend --update-env` |
+| Admin logo/video missing | Admin must be built with base `/admin/` (`vite.config.js`), then hard-refresh |
+| Login works, session drops | Over HTTP `COOKIE_SECURE` must be `false`; over HTTPS `true` |
+| Customer order 401/403 | `ADMIN_ORIGIN`/`STORE_ORIGIN` must be bare origins with no path |
+| Upload returns 413 | `client_max_body_size 25m;` in the nginx site, then reload nginx |
+| Out-of-memory during build | 2 GB swap is configured; check `free -m`, stop other builds |
+| Old JS still served | `Ctrl+F5`; confirm `dist/` timestamps changed |
+
+Useful one-liners:
+
+```bash
+sudo nginx -T | sed -n '/server {/,/^}/p'
+pm2 describe pfu-backend
+sudo lsof -i :5000
+df -h /; free -m
+```
