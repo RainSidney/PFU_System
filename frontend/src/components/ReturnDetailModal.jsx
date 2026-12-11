@@ -118,7 +118,7 @@ export default function ReturnDetailModal({ returnId, onClose, onUpdated }) {
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6">
-                <div className="mb-4 flex items-center justify-between border-b pb-3">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                     <div>
                         <h2 className="text-xl font-bold">Return {ret ? ret.return_number || `#${ret.id}` : `#${returnId}`}</h2>
                         {ret && (

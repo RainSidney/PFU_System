@@ -3,3 +3,10 @@
 body {
     font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 }
+
+/* Phones: page shells were built with p-6, which leaves too little room for tables and forms */
+@media (max-width: 640px) {
+    .p-6 {
+        padding: 1rem;
+    }
+}

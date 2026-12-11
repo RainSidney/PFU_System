@@ -19,6 +19,7 @@ export default function Layout() {
         returns: 0,
         activity: 0,
     });
+    const [navOpen, setNavOpen] = useState(false);
 
     const seenKey = `pfu_seen_activity_${user?.id || user?.email || "admin"}`;
 
@@ -107,8 +108,40 @@ export default function Layout() {
     }, [location.pathname, user.role, seenKey]);
 
     return (
-        <div className="flex min-h-screen bg-gray-100">
-            <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-white/8 bg-[#0F0F0F] px-3 py-4 text-neutral-300 backdrop-blur-md">
+        <div className="min-h-screen bg-gray-100 md:flex">
+            {/* Phones get a top bar; the sidebar slides in as a drawer */}
+            <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-white/8 bg-[#0F0F0F] px-4 py-2.5 md:hidden">
+                <button
+                    type="button"
+                    onClick={() => setNavOpen(true)}
+                    aria-label="Open menu"
+                    aria-expanded={navOpen}
+                    className="flex h-9 w-9 items-center justify-center rounded-md text-neutral-300 hover:bg-white/[0.08] hover:text-white"
+                >
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+                <img
+                    src={`${import.meta.env.BASE_URL}images/pfunamedlogo.png`}
+                    alt="PFU Inventory"
+                    className="h-8 w-auto object-contain"
+                />
+            </header>
+
+            {navOpen && (
+                <div
+                    className="fixed inset-0 z-40 bg-black/60 md:hidden"
+                    onClick={() => setNavOpen(false)}
+                    aria-hidden="true"
+                />
+            )}
+
+            <aside
+                className={`fixed inset-y-0 left-0 z-50 flex h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-white/8 bg-[#0F0F0F] px-3 py-4 text-neutral-300 backdrop-blur-md transition-transform duration-200 md:sticky md:top-0 md:z-auto md:translate-x-0 ${
+                    navOpen ? "translate-x-0" : "-translate-x-full"
+                }`}
+            >
                 {/* Brand Logo */}
                 <div className="mb-6 flex items-center justify-center border-b border-white/8 pb-4">
                     <img
@@ -119,7 +152,7 @@ export default function Layout() {
                 </div>
 
                 {/* Navigation Links */}
-                <nav className="flex-1 space-y-5">
+                <nav className="flex-1 space-y-5" onClick={() => setNavOpen(false)}>
                     <div className="space-y-0.5">
                         <NavLink to="/dashboard" className={linkClass}>
                             {({ isActive }) => (

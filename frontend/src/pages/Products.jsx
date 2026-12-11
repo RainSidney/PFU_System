@@ -73,7 +73,7 @@ export default function Products(){
 
     return(
         <div className="p-6">
-            <div className="mb-4 flex items-center justify-between gap-4">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 className="text-2xl font-bold">Products/Inventory</h1>
                     <p className="text-gray-500">Product Management Status</p>

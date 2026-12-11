@@ -310,6 +310,7 @@ export default function Dashboard() {
           {lowStockItems.length === 0 ? (
             <p className="text-sm text-gray-500">Everything is well stocked</p>
           ) : (
+            <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-gray-500">
                 <tr>
@@ -328,6 +329,7 @@ export default function Dashboard() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
 
@@ -339,6 +341,7 @@ export default function Dashboard() {
           {recentOrders.length === 0 ? (
             <p className="text-sm text-gray-500">No orders yet</p>
           ) : (
+            <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-gray-500">
                 <tr>
@@ -366,6 +369,7 @@ export default function Dashboard() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       </div>
