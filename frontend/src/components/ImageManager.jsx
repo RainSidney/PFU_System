@@ -176,8 +176,8 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
             const isTarget = dragOverIndex === i && draggedIndex !== i;
 
             return (
-              <li
-                key={item.key}
+              <li key={item.key} className="w-24">
+                <div
                 draggable={!busy}
                 onDragStart={(e) => {
                   setDraggedIndex(i);
@@ -200,7 +200,7 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
                   await reorder(sourceIndex, i);
                 }}
                 onDragEnd={resetDragState}
-                className={`group relative w-24 select-none rounded border transition-all ${
+                className={`group relative h-24 w-24 select-none rounded border transition-all ${
                   busy ? 'cursor-not-allowed opacity-70' : 'cursor-grab active:cursor-grabbing'
                 } ${isDragging ? 'scale-95 opacity-45' : 'opacity-100'} ${
                   isTarget ? 'ring-2 ring-[#586FFB] border-[#586FFB]' : 'border-gray-200'
@@ -210,7 +210,7 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
                   src={item.src}
                   alt={`Product ${i + 1}`}
                   draggable={false}
-                  className="h-24 w-24 rounded-t object-cover"
+                  className="h-24 w-24 rounded object-cover"
                 />
 
                 {i === 0 && (
@@ -234,6 +234,7 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                   </svg>
                 </button>
+                </div>
 
                 <select
                   value={item.color || ''}
