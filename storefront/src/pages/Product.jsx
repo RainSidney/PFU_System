@@ -53,7 +53,14 @@ export default function Product() {
       .finally(() => setLoading(false));
   }, [id]);
 
-  const images = Array.isArray(product?.images) ? product.images : [];
+  const allImages = (Array.isArray(product?.images) ? product.images : []).map((img) =>
+    typeof img === 'string' ? { url: img, color: null } : img
+  );
+  // Photos tagged with the chosen colour; untagged products keep the full gallery.
+  const tagged = color
+    ? allImages.filter((img) => img.color && img.color.toLowerCase() === color.toLowerCase())
+    : [];
+  const images = tagged.length ? tagged : allImages;
   const orderedSizes = useMemo(() => sortApparelSizes(product?.sizes || []), [product?.sizes]);
 
   // Coming from "Write a review" on an order: jump to the reviews section.
@@ -61,6 +68,11 @@ export default function Product() {
     if (!product || window.location.hash !== '#reviews') return;
     document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [product]);
+
+  // Switching colour starts at the first photo of that colour.
+  useEffect(() => {
+    setActiveImage(0);
+  }, [color]);
 
   // Automatically slide through product images on the product page
   useEffect(() => {
@@ -71,7 +83,7 @@ export default function Product() {
     }, 3200);
 
     return () => window.clearInterval(timer);
-  }, [galleryPaused, images.length]);
+  }, [galleryPaused, images.length, color]);
 
   if (loading) return <Spinner />;
   if (error || !product) {
@@ -111,7 +123,7 @@ export default function Product() {
     name: product.name,
     size,
     color,
-    image_url: images[0] || null,
+    image_url: images[0]?.url || null,
     price: product.effective_price,
   });
 
@@ -156,10 +168,10 @@ export default function Product() {
         >
           <div className="relative aspect-[3/4] w-full overflow-hidden rounded bg-neutral-100">
             {images.length > 0 ? (
-              images.map((src, i) => (
+              images.map((img, i) => (
                 <ProductImage
-                  key={`${src}-${i}`}
-                  src={src}
+                  key={`${img.url}-${i}`}
+                  src={img.url}
                   alt={`${product.name} ${i + 1}`}
                   className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-out ${
                     i === activeImage ? 'opacity-100' : 'pointer-events-none opacity-0'
@@ -173,10 +185,10 @@ export default function Product() {
 
           {images.length > 1 && (
             <div className="mt-3 flex gap-2">
-              {images.map((src, i) => (
-                <button key={`${src}-thumb-${i}`} onClick={() => setActiveImage(i)} aria-label={`Show image ${i + 1}`}>
+              {images.map((img, i) => (
+                <button key={`${img.url}-thumb-${i}`} onClick={() => setActiveImage(i)} aria-label={`Show image ${i + 1}`}>
                   <ProductImage
-                    src={src}
+                    src={img.url}
                     alt=""
                     className={`h-20 w-16 rounded border-2 object-cover ${i === activeImage ? 'border-neutral-900' : 'border-transparent'}`}
                   />

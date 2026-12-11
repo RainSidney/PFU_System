@@ -25,7 +25,7 @@ const extractImages = (product, extraImages = []) => {
   return Array.from(new Set(urls));
 };
 
-export default function ProductCard({ product }) {
+export default function ProductCard({ product, color }) {
   const [fetchedImages, setFetchedImages] = useState([]);
   const [hovered, setHovered] = useState(false);
   const [slideIndex, setSlideIndex] = useState(0);
@@ -42,6 +42,8 @@ export default function ProductCard({ product }) {
 
   // If the product list item only has 1 image, fetch product detail once on hover to get all slides
   useEffect(() => {
+    // On the shop's colour filter, keep the colour-specific cover instead of cycling other colours.
+    if (color) return;
     if (!hovered || !product?.id || images.length > 1 || fetchedImages.length > 0) return;
 
     let active = true;
@@ -59,7 +61,7 @@ export default function ProductCard({ product }) {
     return () => {
       active = false;
     };
-  }, [hovered, product?.id, images.length, fetchedImages.length]);
+  }, [hovered, product?.id, images.length, fetchedImages.length, color]);
 
   // Automatically cycle through slides while hovered
   useEffect(() => {

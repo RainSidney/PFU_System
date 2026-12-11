@@ -15,7 +15,8 @@ const errorText = (err) => err.response?.data?.message || 'Something went wrong.
 //   staged           (new product only) images chosen but not uploaded yet, kept by the parent form
 //   onStagedChange   (new product only) updates that list
 //   onChanged(imgs)  (existing product) called after every change with the saved list
-export default function ImageManager({ productId, staged = [], onStagedChange, onChanged }) {
+//   colors           the product's colours, offered as tags so the storefront can filter photos
+export default function ImageManager({ productId, staged = [], onStagedChange, onChanged, colors = [] }) {
   const serverMode = Boolean(productId);
 
   const [images, setImages] = useState([]);
@@ -46,8 +47,8 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
   useEffect(() => () => stagedRef.current.forEach((s) => URL.revokeObjectURL(s.preview)), []);
 
   const items = serverMode
-    ? images.map((i) => ({ key: i.id, src: i.url }))
-    : staged.map((s) => ({ key: s.id, src: s.preview }));
+    ? images.map((i) => ({ key: i.id, src: i.url, color: i.color }))
+    : staged.map((s) => ({ key: s.id, src: s.preview, color: s.color }));
   const count = items.length;
 
   const checkFiles = (files) => {
@@ -141,6 +142,27 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
     setDragOverIndex(null);
   };
 
+  // Tag a photo with the colour it shows. Saved immediately for existing products.
+  const setColor = async (index, value) => {
+    const color = value || null;
+    setError('');
+
+    if (!serverMode) {
+      onStagedChange(staged.map((s, i) => (i === index ? { ...s, color } : s)));
+      return;
+    }
+
+    const image = images[index];
+    if (!image) return;
+    setImages((prev) => prev.map((im, i) => (i === index ? { ...im, color } : im)));
+    try {
+      await api.patch(`/products/${productId}/images/${image.id}`, { color });
+    } catch (err) {
+      setImages((prev) => prev.map((im, i) => (i === index ? { ...im, color: image.color } : im)));
+      setError(errorText(err));
+    }
+  };
+
   return (
     <div>
       {error && (
@@ -178,7 +200,7 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
                   await reorder(sourceIndex, i);
                 }}
                 onDragEnd={resetDragState}
-                className={`group relative h-24 w-24 select-none rounded border transition-all ${
+                className={`group relative w-24 select-none rounded border transition-all ${
                   busy ? 'cursor-not-allowed opacity-70' : 'cursor-grab active:cursor-grabbing'
                 } ${isDragging ? 'scale-95 opacity-45' : 'opacity-100'} ${
                   isTarget ? 'ring-2 ring-[#586FFB] border-[#586FFB]' : 'border-gray-200'
@@ -188,7 +210,7 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
                   src={item.src}
                   alt={`Product ${i + 1}`}
                   draggable={false}
-                  className="h-full w-full rounded object-cover"
+                  className="h-24 w-24 rounded-t object-cover"
                 />
 
                 {i === 0 && (
@@ -212,6 +234,22 @@ export default function ImageManager({ productId, staged = [], onStagedChange, o
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                   </svg>
                 </button>
+
+                <select
+                  value={item.color || ''}
+                  disabled={busy}
+                  onChange={(e) => setColor(i, e.target.value)}
+                  aria-label={`Colour for image ${i + 1}`}
+                  className="w-full rounded-b border-0 border-t border-gray-200 bg-white px-1 py-0.5 text-[11px] text-gray-700"
+                >
+                  <option value="">No colour</option>
+                  {colors.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                  {item.color && !colors.includes(item.color) && (
+                    <option value={item.color}>{item.color}</option>
+                  )}
+                </select>
               </li>
             );
           })}

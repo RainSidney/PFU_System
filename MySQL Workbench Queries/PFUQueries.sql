@@ -184,7 +184,11 @@ UPDATE orders SET refunded_amount = total_amount WHERE payment_status = 'refunde
 
 ALTER TABLE stock_movements MODIFY reason
   ENUM('order_placed','order_cancelled','manual_adjustment','restock','return_restock') NOT NULL;
-  
+
+-- Colour tag per product image, so the storefront can show the photos that match
+-- the colour the customer picked (see backend/src/controllers/productImages.controller.js).
+ALTER TABLE product_images ADD COLUMN color VARCHAR(50) NULL AFTER url;
+
 CREATE TABLE order_returns (
   id INT AUTO_INCREMENT PRIMARY KEY,
   return_number VARCHAR(30) NULL UNIQUE,

@@ -25,13 +25,14 @@ const looksLikeImage = async (file) => {
 const discard = (files = []) =>
   Promise.all(files.map((f) => fs.promises.unlink(f.path).catch(() => {})));
 
-const shape = (rows) => rows.map(({ id, url }) => ({ id, url: publicMediaUrl(url) }));
+const shape = (rows) =>
+  rows.map(({ id, url, color }) => ({ id, url: publicMediaUrl(url), color: color ?? null }));
 
 // Keeps products.image_url equal to the FIRST image. The products table and the shop
 // already read that column, so they show the main image without any other change.
 const syncCover = async (conn, productId) => {
   const [rows] = await conn.query(
-    'SELECT id, url FROM product_images WHERE product_id = ? ORDER BY sort_order, id',
+    'SELECT id, url, color FROM product_images WHERE product_id = ? ORDER BY sort_order, id',
     [productId]
   );
   await conn.query('UPDATE product_images SET is_primary = (id = ?) WHERE product_id = ?', [
@@ -49,7 +50,7 @@ export const listImages = async (req, res) => {
     const [[product]] = await db.query('SELECT id, image_url FROM products WHERE id = ?', [productId]);
     if (!product) return res.status(404).json({ message: 'Product not found' });
 
-    const select = 'SELECT id, url FROM product_images WHERE product_id = ? ORDER BY sort_order, id';
+    const select = 'SELECT id, url, color FROM product_images WHERE product_id = ? ORDER BY sort_order, id';
     let [rows] = await db.query(select, [productId]);
 
     // An older product that only has the single image link: bring it into the list
@@ -101,11 +102,25 @@ export const addImages = async (req, res) => {
       return res.status(400).json({ message: `A product can have up to ${MAX_IMAGES} images` });
     }
 
+    // ImageManager sends one colour per file, in the same order as the files.
+    let colors = [];
+    try {
+      colors = JSON.parse(req.body?.colors || '[]');
+    } catch {
+      colors = [];
+    }
+    const cleanColor = (value) => (value ? String(value).trim().slice(0, 50) || null : null);
+
     const conn = await db.getConnection();
     try {
       await conn.beginTransaction();
-      await conn.query('INSERT INTO product_images (product_id, url, sort_order) VALUES ?', [
-        files.map((f, i) => [productId, publicUrlFor(f.filename), Number(stats.last) + 1 + i]),
+      await conn.query('INSERT INTO product_images (product_id, url, color, sort_order) VALUES ?', [
+        files.map((f, i) => [
+          productId,
+          publicUrlFor(f.filename),
+          cleanColor(colors[i]),
+          Number(stats.last) + 1 + i,
+        ]),
       ]);
       const rows = await syncCover(conn, productId);
       await conn.commit();
@@ -197,6 +212,33 @@ export const deleteImage = async (req, res) => {
     res.status(500).json({ message: 'Server error' });
   } finally {
     conn.release();
+  }
+};
+
+// PATCH /api/products/:id/images/:imageId  body: { color }
+// The tag tells the storefront which photos belong to which colour on the product page.
+export const setImageColor = async (req, res) => {
+  try {
+    const productId = Number(req.params.id);
+    const imageId = Number(req.params.imageId);
+    const color = req.body?.color ? String(req.body.color).trim().slice(0, 50) || null : null;
+
+    const [rows] = await db.query(
+      'SELECT id FROM product_images WHERE id = ? AND product_id = ?',
+      [imageId, productId]
+    );
+    if (!rows[0]) return res.status(404).json({ message: 'Image not found' });
+
+    await db.query('UPDATE product_images SET color = ? WHERE id = ? AND product_id = ?', [
+      color,
+      imageId,
+      productId,
+    ]);
+
+    res.json({ message: 'Saved', color });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error' });
   }
 };
 

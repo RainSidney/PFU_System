@@ -81,8 +81,16 @@ export const listProducts = async (req, res) => {
       params
     );
 
+    // On the shop's colour filter, show the photo tagged with that colour (fallback: the cover).
+    const coverSql = q.color
+      ? `COALESCE((SELECT pi.url FROM product_images pi
+                    WHERE pi.product_id = p.id AND pi.color = ?
+                    ORDER BY pi.sort_order, pi.id LIMIT 1), p.image_url)`
+      : 'p.image_url';
+    const coverParams = q.color ? [String(q.color)] : [];
+
     const [rows] = await db.query(
-      `SELECT p.id, p.product_name AS name, p.price, p.sale_price, p.image_url, p.is_featured,
+      `SELECT p.id, p.product_name AS name, p.price, p.sale_price, ${coverSql} AS image_url, p.is_featured,
               c.category_name, COALESCE(SUM(v.stock), 0) AS total_stock
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
@@ -91,7 +99,7 @@ export const listProducts = async (req, res) => {
        GROUP BY p.id, c.category_name
        ORDER BY ${orderBy}
        LIMIT ? OFFSET ?`,
-      [...params, limit, (page - 1) * limit]
+      [...coverParams, ...params, limit, (page - 1) * limit]
     );
 
     res.json({ data: rows.map(shapeProduct), page, limit, total: Number(countRow.total) });
@@ -135,13 +143,14 @@ export const getProduct = async (req, res) => {
     const colors = [...new Set(variants.map((v) => v.color))];
 
     const [imageRows] = await db.query(
-      'SELECT url, alt_text FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, sort_order, id',
+      'SELECT url, color FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, sort_order, id',
       [id]
     );
+    // { url, color }: the storefront groups photos by the colour the customer picks.
     const images = imageRows.length
-      ? imageRows.map((i) => publicMediaUrl(i.url))
+      ? imageRows.map((i) => ({ url: publicMediaUrl(i.url), color: i.color || null }))
       : p.image_url
-      ? [publicMediaUrl(p.image_url)]
+      ? [{ url: publicMediaUrl(p.image_url), color: null }]
       : [];
 
     const [relatedRows] = await db.query(

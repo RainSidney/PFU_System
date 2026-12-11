@@ -163,6 +163,7 @@ export default function ProductModal({product, onClose, onSaved}) {
                     try {
                         const data = new FormData();
                         staged.forEach((s) => data.append('images', s.file));
+                        data.append('colors', JSON.stringify(staged.map((s) => s.color || null)));
                         await api.post(`/products/${res.data.id}/images`, data);
                     } catch (uploadErr) {
                         alert(`The product was created, but its images could not be uploaded: ${uploadErr.response?.data?.message || 'upload failed'}. Open the product and add them again.`);
@@ -258,6 +259,7 @@ export default function ProductModal({product, onClose, onSaved}) {
                             productId={product?.id ?? null}
                             staged={staged}
                             onStagedChange={setStaged}
+                            colors={form.colors.split(',').map((c) => c.trim()).filter(Boolean)}
                             onChanged={(imgs) => setForm((prev) => ({ ...prev, image_url: imgs[0]?.url || '' }))}
                         />
                     </div>

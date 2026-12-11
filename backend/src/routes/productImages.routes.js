@@ -7,6 +7,7 @@ import {
   listImages,
   addImages,
   reorderImages,
+  setImageColor,
   deleteImage,
   cleanupFilesOnProductDelete,
 } from '../controllers/productImages.controller.js';
@@ -17,6 +18,7 @@ const router = Router();
 router.get('/:id/images', verifyToken, listImages);
 router.post('/:id/images', verifyToken, uploadImages, addImages);
 router.put('/:id/images/order', verifyToken, validate(imageOrderSchema), reorderImages);
+router.patch('/:id/images/:imageId', verifyToken, setImageColor);
 router.delete('/:id/images/:imageId', verifyToken, deleteImage);
 
 // Not a response: it only prepares file cleanup, then lets your existing delete route run

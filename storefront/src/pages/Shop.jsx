@@ -186,7 +186,7 @@ export default function Shop() {
               <p className="mb-4 text-sm text-neutral-500">{total} products</p>
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
                 {products.map((p) => (
-                  <ProductCard key={p.id} product={p} />
+                  <ProductCard key={p.id} product={p} color={params.get('color')} />
                 ))}
               </div>
 
